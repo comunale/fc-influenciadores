@@ -684,6 +684,25 @@ create a Supabase client`. O conector da Vercel desta máquina recusa a área de
 variáveis (403) e a CLI não está instalada, então não dá para consertar daqui.
 Foi por isso que esta entrega foi direto para a produção.
 
+### Dispensar contrato (03/12/2026)
+
+O admin pode pôr um influenciador no ar sem aceite no portal, para o caso do
+contrato assinado por fora. Não houve migração: `partnerships.contract_required`
+existe desde a 022 e até aqui só a própria migração tinha escrito nele.
+
+Dois caminhos, ambos só admin: a caixa "Contrato assinado fora do sistema" ao
+criar (não gera contrato nenhum), e "Dispensar contrato" na ficha, dentro da
+seção Contrato (cancela o contrato pendente). Os dois passam por
+`/api/admin/parceria-contrato`, e os dois voltam atrás.
+
+Por decisão do César, **nada é registrado sobre quem autorizou nem por quê** —
+a opção de gravar autor, data e onde está o assinado foi oferecida e recusada.
+A ficha mostra só "Dispensado: assinado fora do sistema". Se um dia alguém
+questionar uma parceria isenta, o sistema não tem resposta.
+
+`lib/contracts/dispensa.ts` guarda a única regra destrutiva do lote: contrato
+`aceito` ou `descumprido` nunca é tocado. Tem teste próprio por isso.
+
 ### O que precisa de você
 
 - **Variáveis de ambiente do preview.** Settings → Environment Variables, e

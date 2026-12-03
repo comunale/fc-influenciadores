@@ -67,6 +67,9 @@ const emptyForm = {
   validity_days: '30',
   coupon_title: '',
   coupon_description: '',
+  // Contrato assinado fora do sistema. Nasce desmarcado: a regra continua
+  // sendo exigir aceite, e dispensar é a exceção que o admin autoriza.
+  contrato_dispensado: false,
 }
 
 export function InfluencersList({ influencers: initial, campaigns, canEdit = false, role, filtros, acessos = {} }: Props) {
@@ -151,6 +154,8 @@ export function InfluencersList({ influencers: initial, campaigns, canEdit = fal
       ? await supabase.from('partnerships').update(termosDoAcordo).eq('id', parceriaId)
       : await supabase.from('partnerships').insert({
           ...termosDoAcordo, influencer_id: influencerId, status: 'ativa',
+          // Dispensado = o link já nasce no ar. Ver /api/admin/parceria-contrato.
+          contract_required: !form.contrato_dispensado,
         }).select('id').single()
 
     setLoading(false)
@@ -162,7 +167,11 @@ export function InfluencersList({ influencers: initial, campaigns, canEdit = fal
     // Parceria nova nasce com contrato, e o link dela fica desligado até o
     // influenciador aceitar. Quem já estava no ar em 19/08 seguiu isento --
     // ver lib/influencer-status.ts.
-    const novaParceria = (rp.data as { id: string } | null)?.id
+    // Parceria dispensada não gera contrato: ele nasceria 'aguardando' um
+    // aceite que ninguém vai dar, e ficaria para sempre na tela de Contratos.
+    const novaParceria = form.contrato_dispensado
+      ? null
+      : (rp.data as { id: string } | null)?.id
     if (novaParceria) {
       const rc = await fetch('/api/admin/contracts', {
         method: 'POST',

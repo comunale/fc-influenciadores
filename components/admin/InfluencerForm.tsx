@@ -24,6 +24,8 @@ export type InfluencerFormState = {
   validity_days: string
   coupon_title: string
   coupon_description: string
+  /** Contrato assinado por fora: a parceria nasce isenta e o link já liga. */
+  contrato_dispensado: boolean
 }
 
 export type CampanhaModelo = {
@@ -136,6 +138,24 @@ export function InfluencerForm({
                 onChange={(e) => setForm((p) => ({ ...p, active: e.target.checked }))}
                 className="accent-[#00ff87] w-4 h-4" />
               <span className="text-sm text-gray-300">Ativo</span>
+            </label>
+          )}
+
+          {/* Só ao criar: para parceria que já existe, a autorização vive na
+              ficha, ao lado do status do contrato. Aqui a parceria ainda não
+              existe, então é no formulário ou em lugar nenhum. */}
+          {!editando && (
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input type="checkbox" checked={form.contrato_dispensado}
+                onChange={(e) => setForm((p) => ({ ...p, contrato_dispensado: e.target.checked }))}
+                className="accent-[#00ff87] w-4 h-4 mt-0.5" disabled={loading} />
+              <span className="text-sm text-gray-300">
+                Contrato assinado fora do sistema
+                <span className="block text-xs text-gray-500">
+                  O link já nasce no ar, sem aceite no portal, e nenhum contrato
+                  é gerado. Dá para voltar atrás na ficha depois.
+                </span>
+              </span>
             </label>
           )}
 

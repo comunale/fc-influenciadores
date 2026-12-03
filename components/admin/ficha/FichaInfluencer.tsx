@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button'
 import type { ResumoComissao } from '@/lib/commission'
 import type { Parceria } from '@/lib/partnership'
 import { AcessoDoPortal } from './AcessoDoPortal'
+import { DispensarContrato } from './DispensarContrato'
 
 /**
  * A ficha do influenciador: a pessoa inteira numa tela, com UM botão de editar.
@@ -347,8 +348,17 @@ export function FichaInfluencer({
           ) : (
             <p className="text-gray-500 text-sm">
               {parceria?.contract_required === false
-                ? 'Parceria isenta de contrato.' : 'Nenhum contrato gerado.'}
+                ? 'Dispensado: assinado fora do sistema.' : 'Nenhum contrato gerado.'}
             </p>
+          )}
+
+          {/* A autorização do admin mora aqui, ao lado do status que a motiva. */}
+          {podeEditar && parceria && (
+            <DispensarContrato
+              parceriaId={parceria.id}
+              dispensado={parceria.contract_required === false}
+              temContratoAceito={contrato?.status === 'aceito'}
+            />
           )}
         </Secao>
       </div>
