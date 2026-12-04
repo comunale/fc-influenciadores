@@ -1,39 +1,13 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
-// Rotas que cada papel pode acessar. A primeira entrada é o destino do
-// redirect quando a rota pedida não é permitida. `exact` existe para o
-// dashboard: '/admin' como prefixo casaria com '/admin/qualquer-coisa' e
-// liberaria o sistema inteiro para quem só deveria ver o dashboard.
-type RouteRule = { path: string; exact?: boolean }
-
-const ALLOWED_BY_ROLE: Record<string, RouteRule[]> = {
-  admin: [{ path: '/admin' }],
-  finance: [
-    { path: '/admin/cupons' },
-    { path: '/admin', exact: true },
-    { path: '/admin/influencers' },
-    // Lê contrato para saber se pode pagar. Não edita — a página de um
-    // contrato só abre para admin.
-    { path: '/admin/contratos' },
-    // Programa de Indicacao: o Financeiro edita teto, encerra beneficio e
-    // exporta quem tem a receber (decisao 9 da spec de 17/11).
-    { path: '/admin/indicadores' },
-    { path: '/admin/financeiro' },
-  ],
-  moderator: [
-    { path: '/admin/validar' },
-    { path: '/admin/cupons' },
-  ],
-}
-
-function isAllowed(role: string, pathname: string): boolean {
-  if (role === 'admin') return true
-  const rules = ALLOWED_BY_ROLE[role] ?? []
-  return rules.some((r) =>
-    r.exact ? pathname === r.path : pathname === r.path || pathname.startsWith(r.path + '/')
-  )
-}
+// A tabela de rotas por papel mora em lib/auth/rotas.ts, junto com a do menu.
+// Eram duas listas separadas até 04/12/2026, e o papel 'marketing' entrou só na
+// do menu: aqui ele caía na lista vazia, não alcançava rota nenhuma, e a casa
+// calculada também era '/admin' -- então o proxy mandava /admin para /admin.
+// ERR_TOO_MANY_REDIRECTS no login, e nenhum guard de página chegava a rodar.
+import { alcancaRota } from '@/lib/auth/rotas'
+import { casaDoPapel } from '@/lib/auth/roles'
 
 export async function proxy(request: NextRequest) {
   // Redireciona domínio legado Vercel → domínio customizado (301 permanente)
@@ -110,11 +84,9 @@ export async function proxy(request: NextRequest) {
 
     const ehInfluencer = profile?.role === 'influencer'
     const ehIndicador = profile?.role === 'indicador'
-    const casa = ehInfluencer
-      ? '/portal'
-      : ehIndicador
-        ? '/indicador'
-        : ALLOWED_BY_ROLE[profile?.role ?? '']?.[0]?.path ?? '/admin'
+    // Falha fechando: papel desconhecido vai para o login, e não para '/admin',
+    // que era o valor antigo e redirecionava para si mesmo.
+    const casa = casaDoPapel(profile?.role)
     const portaDeEntrada = ehInfluencer
       ? '/portal/login'
       : ehIndicador
@@ -174,7 +146,7 @@ export async function proxy(request: NextRequest) {
 
     // Papéis internos não-admin só entram nas rotas da sua lista
     if (isAdminRoute && profile?.role && profile.role !== 'admin') {
-      if (!isAllowed(profile.role, pathname)) {
+      if (!alcancaRota(profile.role, pathname)) {
         return NextResponse.redirect(new URL(casa, request.url))
       }
     }

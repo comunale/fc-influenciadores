@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { casaDoPapel } from '@/lib/auth/roles'
 import { redirect } from 'next/navigation'
 import { ConfigTabs } from '@/components/admin/ConfigTabs'
 
@@ -14,7 +15,7 @@ export default async function ConfiguracoesPage() {
     .eq('id', user.id)
     .single()
 
-  if (profile?.role !== 'admin') redirect('/admin/validar')
+  if (profile?.role !== 'admin') redirect(casaDoPapel(profile?.role))
 
   const [usersRes, settingsRes, sellersRes] = await Promise.all([
     supabase

@@ -1,10 +1,14 @@
 import { createClient, getUserRole } from '@/lib/supabase/server'
 import { CampanhasList } from '@/components/admin/CampanhasList'
+import { can, casaDoPapel } from '@/lib/auth/roles'
+import { redirect } from 'next/navigation'
 
 export const dynamic = 'force-dynamic'
 
 export default async function CampanhasPage() {
   const [role, supabase] = await Promise.all([getUserRole(), createClient()])
+
+  if (!can(role, 'campaigns.edit')) redirect(casaDoPapel(role))
 
   const { data: campaigns } = await supabase
     .from('campaigns')
@@ -20,7 +24,7 @@ export default async function CampanhasPage() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6">
-      <CampanhasList campaigns={comContagem} canEdit={role === 'admin'} />
+      <CampanhasList campaigns={comContagem} canEdit={can(role, 'campaigns.edit')} />
     </div>
   )
 }

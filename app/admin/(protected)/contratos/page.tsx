@@ -2,6 +2,7 @@ import { createClient, getUserRole } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { ContratosList } from '@/components/admin/contratos/ContratosList'
+import { can, casaDoPapel } from '@/lib/auth/roles'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,8 +10,8 @@ export default async function ContratosPage() {
   const [role, supabase] = await Promise.all([getUserRole(), createClient()])
 
   // Admin manda; o Financeiro lê, porque precisa saber se há contrato aceito
-  // antes de liberar pagamento.
-  if (role !== 'admin' && role !== 'finance') redirect('/admin')
+  // antes de liberar pagamento; o Marketing lê para saber quem já assinou.
+  if (!can(role, 'contracts.read')) redirect(casaDoPapel(role))
 
   const { data: contratos } = await supabase
     .from('contracts')

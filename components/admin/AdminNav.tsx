@@ -6,32 +6,23 @@ import { usePathname, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import toast from 'react-hot-toast'
 import { FoxLogo } from '@/components/FoxLogo'
+import { rotasDoPapel, type RotaAdmin } from '@/lib/auth/rotas'
 
 interface AdminNavProps {
   userEmail: string
   userRole: string
 }
 
-const ALL_NAV = [
-  { href: '/admin',               label: 'Dashboard',     exact: true,  roles: ['admin', 'finance'] },
-  { href: '/admin/validar',       label: 'Validar',       exact: false, roles: ['admin', 'moderator'] },
-  { href: '/admin/cupons',        label: 'Cupons',        exact: false, roles: ['admin', 'finance', 'moderator'] },
-  { href: '/admin/influencers',   label: 'Influencers',   exact: false, roles: ['admin', 'finance'] },
-  { href: '/admin/contratos',     label: 'Contratos',     exact: false, roles: ['admin', 'finance'] },
-  { href: '/admin/financeiro',    label: 'Financeiro',    exact: false, roles: ['admin', 'finance'] },
-  { href: '/admin/indicadores',   label: 'Indicações',    exact: false, roles: ['admin', 'finance'] },
-  { href: '/admin/campanhas',     label: 'Campanhas',     exact: false, roles: ['admin'] },
-  { href: '/admin/configuracoes', label: 'Configurações', exact: false, roles: ['admin'] },
-]
-
 export function AdminNav({ userEmail, userRole }: AdminNavProps) {
   const pathname = usePathname()
   const router = useRouter()
   const [menuOpen, setMenuOpen] = useState(false)
 
-  const visible = ALL_NAV.filter((i) => i.roles.includes(userRole))
+  // A tabela mora em lib/auth/rotas.ts, junto com a trava do proxy.ts: eram
+  // duas listas separadas e o papel Marketing entrou só nesta.
+  const visible = rotasDoPapel(userRole)
 
-  function isActive(item: (typeof ALL_NAV)[0]) {
+  function isActive(item: RotaAdmin) {
     return item.exact ? pathname === item.href : pathname.startsWith(item.href)
   }
 

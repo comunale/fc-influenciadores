@@ -62,7 +62,7 @@ function Linha({ rotulo, valor }: { rotulo: string; valor: React.ReactNode }) {
 
 export function FichaInfluencer({
   influencer, ficha, banco, parceria, motivoLinkInativo, comissao, totalCupons,
-  acesso, contrato, podeEditar, podeVerBanco, acoes,
+  acesso, contrato, podeEditar, podeDispensar, podeVerBanco, acoes,
 }: {
   influencer: { id: string; name: string; instagram_handle: string; coupon_code: string
                 active: boolean; campanha: string }
@@ -75,6 +75,10 @@ export function FichaInfluencer({
   acesso: { id: string; email: string | null } | null
   contrato: { id: string; status: string; accepted_at: string | null } | null
   podeEditar: boolean
+  /** Dispensar contrato é só do admin: o Marketing edita a ficha, mas não
+   *  autoriza parceria sem aceite. Separado de `podeEditar` de propósito --
+   *  juntos, o Marketing veria um botão que a rota responde 403. */
+  podeDispensar: boolean
   podeVerBanco: boolean
   acoes: React.ReactNode
 }) {
@@ -109,6 +113,16 @@ export function FichaInfluencer({
   async function salvar() {
     setLoading(true)
     const { name, instagram_handle, coupon_code, active, ...resto } = form
+
+    // Quem não vê o bancário não manda o bancário. `inicial` carrega as sete
+    // chaves para todo mundo, e mandá-las fazia a rota tentar gravar em
+    // influencer_payment_info -- 400 na RLS, depois de o resto já ter salvo.
+    if (!podeVerBanco) {
+      for (const k of ['payment_method', 'pix_key', 'bank_name', 'bank_agency',
+                       'bank_account', 'payment_document', 'payment_notes'] as const) {
+        delete (resto as Record<string, unknown>)[k]
+      }
+    }
     const res = await fetch('/api/admin/influencer-save', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -372,7 +386,7 @@ export function FichaInfluencer({
           )}
 
           {/* A autorização do admin mora aqui, ao lado do status que a motiva. */}
-          {podeEditar && parceria && (
+          {podeDispensar && parceria && (
             <DispensarContrato
               parceriaId={parceria.id}
               dispensado={parceria.contract_required === false}

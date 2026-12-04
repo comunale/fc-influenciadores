@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient, getUserRole } from '@/lib/supabase/server'
-import { can, type Role } from '@/lib/auth/roles'
+import { can, casaDoPapel, type Role } from '@/lib/auth/roles'
 import { resumoDoIndicador, type CupomDoIndicador } from '@/lib/indicacao/regras'
 import { ListaDeIndicadores } from '@/components/admin/indicadores/ListaDeIndicadores'
 import type { IndicadorNaTela } from '@/components/admin/indicadores/tipos'
@@ -14,7 +14,7 @@ import type { IndicadorNaTela } from '@/components/admin/indicadores/tipos'
  */
 export default async function IndicadoresPage() {
   const role = await getUserRole()
-  if (!can(role, 'indicadores.edit')) redirect('/admin/validar')
+  if (!can(role, 'indicadores.edit')) redirect(casaDoPapel(role))
 
   const supabase = await createClient()
 

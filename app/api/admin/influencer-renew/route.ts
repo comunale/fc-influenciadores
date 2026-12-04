@@ -18,7 +18,7 @@ import { fimAoEncerrar } from '@/lib/partnership'
  * quando nasceu, e aponta para a parceria em que nasceu.
  */
 export async function POST(request: Request) {
-  const auth = await requireRole(['admin'])
+  const auth = await requireRole(['admin', 'marketing'])
   if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status })
 
   const body = await request.json().catch(() => ({}))

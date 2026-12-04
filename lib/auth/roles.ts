@@ -1,4 +1,4 @@
-export type Role = 'admin' | 'finance' | 'moderator' | 'influencer' | 'indicador'
+export type Role = 'admin' | 'finance' | 'marketing' | 'moderator' | 'influencer' | 'indicador'
 
 /**
  * Os papeis INTERNOS -- os que aparecem no seletor de Configuracoes e os unicos
@@ -9,13 +9,16 @@ export type Role = 'admin' | 'finance' | 'moderator' | 'influencer' | 'indicador
  * entao nasce apenas pela rota dedicada. Criar um pela tela de usuarios
  * produziria uma conta sem dono, que o banco recusa -- melhor nem oferecer.
  */
-export const ROLES: Role[] = ['admin', 'finance', 'moderator']
+export const ROLES: Role[] = ['admin', 'finance', 'marketing', 'moderator']
 
 // Rótulo de tela. "moderator" é o lojista — o valor de banco ficou por
 // compatibilidade, mas a interface nunca deve dizer "moderador".
 export const ROLE_LABELS: Record<Role, string> = {
   admin: 'Administrador',
   finance: 'Financeiro',
+  // Criado em 04/12/2026: o time que poe influenciador no ar e cuida da oferta,
+  // sem alcancar dinheiro. Nao e "admin de menos" -- ver MATRIX abaixo.
+  marketing: 'Marketing',
   moderator: 'Lojista',
   influencer: 'Influenciador',
   // Programa de Indicacao (036). Nao e papel interno: nao entra em ROLES, e
@@ -33,8 +36,12 @@ export type Action =
   | 'validate'
   | 'coupons.express'
   | 'dashboard'
+  | 'influencers.read'
   | 'influencers.edit'
+  | 'influencers.ficha'
   | 'influencers.payment'
+  | 'contracts.read'
+  | 'contracts.dispense'
   | 'campaigns.edit'
   | 'settings'
   | 'indicadores.edit'
@@ -47,7 +54,7 @@ export type Action =
  * separada, so de leitura, e o que ele ve la e decidido pela RLS.
  */
 const MATRIX: Record<Action, Role[]> = {
-  'coupons.read':     ['admin', 'finance', 'moderator'],
+  'coupons.read':     ['admin', 'finance', 'marketing', 'moderator'],
   'coupons.edit':     ['admin'],
   'coupons.delete':   ['admin'],
   'coupons.verify':   ['admin', 'finance'],
@@ -59,11 +66,21 @@ const MATRIX: Record<Action, Role[]> = {
   // Cadastro express no balcao: so admin, como saida de emergencia. O Lojista
   // perdeu em 18/08 -- era o caminho que permitia inventar uma indicacao.
   'coupons.express':  ['admin'],
-  'dashboard':        ['admin', 'finance'],
-  'influencers.edit': ['admin'],
+  'dashboard':        ['admin', 'finance', 'marketing'],
+  'influencers.read': ['admin', 'finance', 'marketing'],
+  'influencers.edit': ['admin', 'marketing'],
+  // Qualificacao do contrato: CPF, endereco, estado civil. O Marketing entrou
+  // em 04/12 porque e quem poe a pessoa no ar, e sem esses dados o contrato sai
+  // com espaco em branco e nao da para aceitar. O FINANCEIRO continua fora --
+  // ele nunca teve, e pagar nao depende de CPF.
+  'influencers.ficha': ['admin', 'marketing'],
   // Dado bancario: so quem paga. O Lojista nao le nem pela API (RLS na tabela).
   'influencers.payment': ['admin', 'finance'],
-  'campaigns.edit':   ['admin'],
+  'contracts.read':   ['admin', 'finance', 'marketing'],
+  // Autorizar parceria sem aceite no portal fica so com o dono. O Marketing
+  // cadastra e negocia; quem dispensa a prova da parceria e o admin.
+  'contracts.dispense': ['admin'],
+  'campaigns.edit':   ['admin', 'marketing'],
   'settings':         ['admin'],
   // Teto de usos e encerramento do beneficio: o Financeiro e o gestor desse
   // programa, junto com o admin (decisao 9 da spec de 17/11).
@@ -73,6 +90,25 @@ const MATRIX: Record<Action, Role[]> = {
 export function can(role: string | null | undefined, action: Action): boolean {
   if (!role) return false
   return MATRIX[action].includes(role as Role)
+}
+
+/**
+ * Para onde mandar quem bateu numa tela que nao e dele.
+ *
+ * Existia um `redirect('/admin/validar')` repetido em quatro paginas, de quando
+ * o Lojista era o unico papel restrito -- para ele, Validar E a casa. Com o
+ * Marketing (04/12) isso passou a jogar gente numa tela de balcao que ela nao
+ * pode usar: a lista de vendedores vem vazia e a validacao responde 403.
+ *
+ * Nunca devolve uma tela que o proprio papel nao alcanca, senao vira loop com o
+ * guard da tela de destino.
+ */
+export function casaDoPapel(role: string | null | undefined): string {
+  if (can(role, 'dashboard')) return '/admin'
+  if (can(role, 'validate')) return '/admin/validar'
+  if (role === 'influencer') return '/portal'
+  if (role === 'indicador') return '/indicador'
+  return '/admin/login'
 }
 
 export function isRole(value: string): value is Role {

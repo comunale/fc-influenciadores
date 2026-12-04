@@ -4,7 +4,8 @@ import { InfluencersFilters } from '@/components/admin/InfluencersFilters'
 import { calcularComissao } from '@/lib/commission'
 import { linkAtivo, venceEmAte } from '@/lib/influencer-status'
 import { parceriaAtiva, type Parceria } from '@/lib/partnership'
-import { type Role } from '@/lib/auth/roles'
+import { can, casaDoPapel, type Role } from '@/lib/auth/roles'
+import { redirect } from 'next/navigation'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,6 +25,10 @@ export default async function InfluencersPage({
 }) {
   const params = await searchParams
   const [role, supabase] = await Promise.all([getUserRole(), createClient()])
+
+  // Esta tela tambem nao tinha guard: o menu escondia do Lojista, mas a URL
+  // direta carregava a lista inteira.
+  if (!can(role, 'influencers.read')) redirect(casaDoPapel(role))
 
   const [{ data: influencers }, { data: campaigns }, { data: todasCampanhas }] = await Promise.all([
     supabase
@@ -107,7 +112,7 @@ export default async function InfluencersPage({
       <InfluencersList
         influencers={lista}
         campaigns={campaigns || []}
-        canEdit={role === 'admin'}
+        canEdit={can(role, 'influencers.edit')}
         acessos={acessos}
         role={role as Role}
         filtros={
