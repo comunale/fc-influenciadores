@@ -14,8 +14,16 @@
  *  sobre a assinatura -- é essa senha que sustenta o aceite do contrato. */
 export const MINIMO_PORTAL = 12
 
-/** Usuários internos, criados em Configurações. */
-export const MINIMO_INTERNO = 8
+/**
+ * Usuários internos, criados em Configurações.
+ *
+ * Era 8 até 04/12/2026, quando o papel Marketing entrou e a conta deixou de
+ * ser "só o César e o balcão". Estava invertido: quem lê CPF e telefone de
+ * cliente e cadastra parceria com valor usava a senha mais curta do sistema.
+ * Vale só para senha NOVA -- ninguém foi deslogado e nenhuma senha em uso
+ * parou de funcionar.
+ */
+export const MINIMO_INTERNO = 12
 
 export type RegraDaSenha = {
   texto: string

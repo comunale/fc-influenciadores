@@ -7,6 +7,8 @@ import { createClient } from '@/lib/supabase/client'
 import { FoxLogo } from '@/components/FoxLogo'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { RegrasDaSenha } from '@/components/ui/RegrasDaSenha'
+import { MINIMO_INTERNO, regrasDaSenha } from '@/lib/auth/senha'
 
 export default function SetupPage() {
   const router = useRouter()
@@ -27,8 +29,8 @@ export default function SetupPage() {
       toast.error('As senhas não coincidem.')
       return
     }
-    if (form.password.length < 8) {
-      toast.error('A senha deve ter pelo menos 8 caracteres.')
+    if (form.password.length < MINIMO_INTERNO) {
+      toast.error(`A senha deve ter pelo menos ${MINIMO_INTERNO} caracteres.`)
       return
     }
 
@@ -150,12 +152,15 @@ export default function SetupPage() {
           <Input
             label="Senha"
             type="password"
-            placeholder="Mínimo 8 caracteres"
             value={form.password}
             onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))}
             required
             disabled={loading}
           />
+          <RegrasDaSenha regras={regrasDaSenha({
+            senha: form.password, minimo: MINIMO_INTERNO,
+            repetir: form.confirmPassword,
+          })} />
           <Input
             label="Confirmar senha"
             type="password"

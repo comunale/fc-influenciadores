@@ -47,6 +47,12 @@ describe('regras da senha', () => {
     expect(regrasDaSenha({ senha: 'abc', minimo: MINIMO_INTERNO })).toHaveLength(1)
   })
 
+  it('senha interna em uso não para de funcionar, só a nova é cobrada', () => {
+    // O mínimo subiu de 8 para 12 em 04/12/2026. Ele é checado na hora de
+    // DEFINIR, nunca na hora de entrar -- o login não consulta estas regras.
+    expect(regrasDaSenha({ senha: 'oitochar', minimo: MINIMO_INTERNO })[0].ok).toBe(false)
+  })
+
   it('o rótulo da senha a evitar é escolhido por quem chama', () => {
     const [, diferente] = regrasDaSenha({
       senha: 'x', minimo: MINIMO_PORTAL, diferenteDe: 'y',
@@ -55,8 +61,10 @@ describe('regras da senha', () => {
     expect(diferente.texto).toBe('Diferente da senha que a FoxCycles enviou')
   })
 
-  it('o portal exige mais que o interno, e os dois são os números das rotas', () => {
+  it('o interno nunca é mais frouxo que o portal', () => {
+    // Quem tem conta interna lê CPF e telefone de cliente e cadastra parceria
+    // com valor. Exigir dele menos do que do influenciador é o avesso.
     expect(MINIMO_PORTAL).toBe(12)
-    expect(MINIMO_INTERNO).toBe(8)
+    expect(MINIMO_INTERNO).toBeGreaterThanOrEqual(MINIMO_PORTAL)
   })
 })
