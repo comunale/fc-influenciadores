@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import { validarCadastro } from '@/lib/indicacao/cadastro'
+import { validarCadastro, SENHA_MINIMA } from '@/lib/indicacao/cadastro'
 
 /** Um corpo válido, do qual cada caso estraga um campo. */
 function corpo(troca: Record<string, unknown> = {}) {
@@ -9,7 +9,7 @@ function corpo(troca: Record<string, unknown> = {}) {
     telefone: '(11) 98888-7777',
     sexo: 'F',
     data_nascimento: '1990-05-20',
-    senha: 'segredo123',
+    senha: 'segredo123456',
     aceite_termos: true,
     aceite_comunicacoes: false,
     ...troca,
@@ -29,7 +29,7 @@ describe('validarCadastro', () => {
       telefone: '11988887777',
       sexo: 'F',
       dataNascimento: '1990-05-20',
-      senha: 'segredo123',
+      senha: 'segredo123456',
       aceiteComunicacoes: false,
     })
   })
@@ -71,10 +71,12 @@ describe('validarCadastro', () => {
   })
 
   test('senha curta e recusada dizendo o minimo', () => {
-    const r = validarCadastro(corpo({ senha: '1234567' }), HOJE)
+    // Um caractere a menos que o minimo, e o numero sai da constante: escrito a
+    // mao, este teste passava a cobrar 8 depois de o minimo subir para 12.
+    const r = validarCadastro(corpo({ senha: 'a'.repeat(SENHA_MINIMA - 1) }), HOJE)
     expect(r.ok).toBe(false)
     if (r.ok) return
-    expect(r.erro).toContain('8')
+    expect(r.erro).toContain(String(SENHA_MINIMA))
   })
 
   test('sem aceite dos termos e recusado', () => {

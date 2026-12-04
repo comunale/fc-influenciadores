@@ -8,6 +8,8 @@ import { formatCPF } from '@/lib/validators/cpf'
 import { validarCelular, mascaraCelular } from '@/lib/validators/telefone'
 import { SENHA_MINIMA } from '@/lib/indicacao/cadastro'
 import { maiorDeIdade, IDADE_MINIMA } from '@/lib/indicacao/regras'
+import { RegrasDaSenha } from '@/components/ui/RegrasDaSenha'
+import { regrasDaSenha } from '@/lib/auth/senha'
 
 const CAMPO_SELECT =
   'flex h-12 w-full rounded-lg border bg-[#1e1e1e] px-4 py-2 text-base text-white ' +
@@ -213,13 +215,16 @@ export function FormularioDeCadastro() {
       <Input
         label="Senha"
         type="password"
-        placeholder={`Pelo menos ${SENHA_MINIMA} caracteres`}
         value={form.senha}
         onChange={(e) => handleChange('senha', e.target.value)}
         error={errors.senha}
         autoComplete="new-password"
         disabled={loading}
       />
+      {/* A regra fica a vista enquanto ela digita, como nas outras tres telas
+          de senha. O placeholder saiu: num campo de senha ela nao consegue
+          reler o que escreveu, e o placeholder desaparece ao primeiro toque. */}
+      <RegrasDaSenha regras={regrasDaSenha({ senha: form.senha, minimo: SENHA_MINIMA })} />
 
       <label className="flex items-start gap-3 cursor-pointer mt-1">
         <input

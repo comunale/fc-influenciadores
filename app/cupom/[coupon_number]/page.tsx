@@ -2,6 +2,9 @@ import { createAdminClient } from '@/lib/supabase/server'
 import { notFound } from 'next/navigation'
 import { FoxLogo } from '@/components/FoxLogo'
 import { CouponCard } from '@/components/CouponCard'
+// Nominalmente, nunca `*`: esta pagina nao pede login e tudo que chega aqui vai
+// para o HTML, porque CouponCard roda no cliente. Ver lib/coupons/campos-do-cartao.ts.
+import { SELECT_DO_CARTAO } from '@/lib/coupons/campos-do-cartao'
 import type { Metadata } from 'next'
 
 interface PageProps {
@@ -23,9 +26,7 @@ export default async function CouponPage({ params }: PageProps) {
 
   const { data: coupon } = await supabase
     .from('coupons')
-    .select(
-      '*, influencers(name, instagram_handle), indicadores(nome), campaigns(coupon_title, coupon_description), partnerships(coupon_title, coupon_description)'
-    )
+    .select(SELECT_DO_CARTAO)
     .eq('coupon_number', coupon_number.toUpperCase())
     .single()
 
@@ -63,7 +64,10 @@ export default async function CouponPage({ params }: PageProps) {
           </div>
         )}
 
-        <CouponCard coupon={coupon as Parameters<typeof CouponCard>[0]['coupon']} />
+        {/* Sem cast: o tipo de CouponCard é a lista fechada dos campos, e o
+            select acima casa com ela. Era `as Parameters<...>` de quando o
+            cartão recebia a linha inteira da tabela. */}
+        <CouponCard coupon={coupon} />
       </div>
 
       {/* Print styles */}

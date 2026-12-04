@@ -6,15 +6,28 @@ import toast from 'react-hot-toast'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import type { Coupon, Influencer } from '@/lib/supabase/types'
 
+/**
+ * So o que o cartao desenha, e NADA mais.
+ *
+ * Era `Coupon & {...}` -- a linha inteira da tabela. O tipo nao fazia mal
+ * sozinho, mas convidava o `select('*')` que estava na pagina, e esta e a unica
+ * tela de cupom sem login: toda prop que chega aqui vai para o HTML, porque
+ * este componente roda no cliente. Entao o tipo passou a ser a lista fechada
+ * dos campos, e quem acrescentar coluna precisa dizer que ela e para aparecer.
+ */
 interface CouponCardProps {
-  coupon: Coupon & {
-    // O desconto vem do RETRATO no proprio cupom (migration 008). Os textos vem
-    // da PARCERIA em que o cupom nasceu (migration 010).
-    //
+  // O desconto vem do RETRATO no proprio cupom (migration 008). Os textos vem
+  // da PARCERIA em que o cupom nasceu (migration 010).
+  coupon: Pick<
+    Coupon,
+    'coupon_number' | 'status' | 'customer_name' | 'discount_type' | 'discount_value' | 'expires_at'
+  > & {
     // Desde a migration 036 um cupom tem UM dono, e pode ser um indicador em vez
     // de um influenciador -- entao os dois sao nulaveis. Antes disso este tipo
     // exigia `influencers`, e a tela quebrava no cupom do Programa de Indicacao.
-    influencers: Pick<Influencer, 'name' | 'instagram_handle'> | null
+    //
+    // So o @: o nome do influenciador nao tem o que fazer no papel do cliente.
+    influencers: Pick<Influencer, 'instagram_handle'> | null
     indicadores: { nome: string } | null
     partnerships: { coupon_title: string | null; coupon_description: string | null } | null
     // Cupom de indicação não tem parceria: os textos vêm da campanha do
@@ -36,7 +49,7 @@ export function CouponCard({ coupon }: CouponCardProps) {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://influenciadores.foxcycles.com.br'
   const qrUrl = `${siteUrl}/admin/validar?codigo=${coupon.coupon_number}`
 
-  // Gera QR Code como data URL (mais compatível com html2canvas que <canvas>)
+  // Gera QR Code como data URL (mais compatível com html-to-image que <canvas>)
   useEffect(() => {
     QRCode.toDataURL(qrUrl, {
       width: 200,
@@ -129,7 +142,7 @@ export function CouponCard({ coupon }: CouponCardProps) {
 
   return (
     <div className="flex flex-col gap-6 items-center">
-      {/* Voucher — este div é capturado pelo html2canvas */}
+      {/* Voucher — este div é capturado pelo html-to-image */}
       <div
         ref={couponRef}
         id="coupon-print"
@@ -179,7 +192,7 @@ export function CouponCard({ coupon }: CouponCardProps) {
             </div>
           </div>
 
-          {/* QR Code como <img> (data URL) para compatibilidade com html2canvas */}
+          {/* QR Code como <img> (data URL) para compatibilidade com html-to-image */}
           <div className="flex justify-center">
             <div className="bg-[#00ff87] p-2 rounded-xl">
               {qrDataUrl ? (

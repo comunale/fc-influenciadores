@@ -842,8 +842,78 @@ Autorização conferida no banco ao vivo, não por comentário de migração:
 `contract_required` que o formulário de criação faz direto do navegador está
 barrada pelo Postgres para lojista e influenciador.
 
+### Auditoria do repositório inteiro (04/12/2026)
+
+Varredura do repositório atrás de defeito, risco, escala, teste faltando e código
+que não precisa existir. Sete achados; cinco consertados no mesmo dia.
+
+**O que já está consertado:**
+
+1. **A página pública do cupom mandava a linha inteira do banco para o
+   navegador.** `/cupom/FOX-XXXXXX` não pede login, e entregava o cupom para
+   `CouponCard`, que é componente de cliente — o React serializa a prop inteira
+   no HTML. Com `select('*')`, o código-fonte da página trazia `customer_cpf`,
+   `customer_phone`, `customer_email`, `invoice_number` e `commission_per_sale`:
+   o CPF e o telefone do cliente, e quanto a influenciadora ganha na venda, num
+   endereço que se encaminha por WhatsApp. A página não mostrava nada disso — só
+   carregava. Agora a lista de colunas é nominal
+   (`lib/coupons/campos-do-cartao.ts`) e o tipo de `CouponCard` deixou de ser a
+   linha inteira: é `Pick<Coupon, ...>` dos seis campos que ele desenha, então o
+   TypeScript cobra. `tests/campos-do-cartao.test.ts` recusa o curinga de volta.
+2. **Três mínimos de senha, e o mais frouxo na porta da rua.** Portal e interno
+   subiram para 12 em 04/12; o autocadastro do Programa de Indicação ficou em 8
+   — a única conta que um estranho cria sozinho, sem admin no caminho, e cuja
+   recuperação de senha é manual. `SENHA_MINIMA` agora **é** `MINIMO_PORTAL`, e
+   a tela dele mostra a mesma lista de regras das outras três. Não mexe em quem
+   já tem conta: o mínimo é cobrado ao definir, nunca ao entrar.
+3. **Validar cupom não conferia se ele ainda estava pendente.** A rota lia o
+   status, e depois gravava `'used'` filtrando só por `id`. Duas validações no
+   mesmo instante liam `pending` as duas, gravavam as duas, e as duas respondiam
+   "success": o desconto saía duas vezes para uma venda registrada. O trigger só
+   barra se o vendedor for diferente — com o mesmo vendedor, ou com admin,
+   passava. Agora o update leva `.eq('status', 'pending')` e zero linhas vira
+   409 com recado de balcão. **Mesma lição da exclusão: escrita que não confere
+   o que aconteceu mente com confiança.**
+4. **O GET de `/api/coupons/validate` aceitava qualquer pessoa logada.** O POST
+   exigia `requireRole(['admin','moderator'])` e o GET só checava se havia
+   sessão — as duas metades do mesmo endereço discordando. Não vazava nada
+   porque a RLS de `coupons` é `eh_interno()` e devolvia 404, mas o GET responde
+   `select('*')` e a segurança estava inteira numa camada só. Em 03/11/2026 uma
+   RLS frouxa já expôs CPF de cliente aqui. Agora o GET exige o mesmo papel.
+5. **Três dependências que ninguém usava:** `html2canvas` (substituído por
+   `html-to-image` em maio e esquecido), `resend` (o envio de e-mail que você
+   descartou) e `lucide-react` (nunca entrou). Removidas. Três comentários no
+   `CouponCard` ainda citavam `html2canvas` — quem lesse hoje procuraria o
+   pacote errado.
+
+**O que ficou de fora, de propósito:**
+
+- **A tela de Cupons carrega todos os cupons do banco em cada visita**
+  (`app/admin/(protected)/cupons/page.tsx`), além dos 200 da página, só para
+  marcar telefone repetido entre CPFs diferentes. É intencional e o comentário
+  explica, mas não tem limite nenhum. Hoje são 408 linhas, uns 30 KB:
+  irrelevante. Quando incomodar, uma view no Postgres que já devolva os ids
+  suspeitos. **Não vale mexer agora.**
+- Umas cinco observações menores: comentário desatualizado, nome de policy que
+  não diz mais o que ela faz, e o lint `search_path` em três funções que **não**
+  são `security definer` e por isso não têm como ser exploradas.
+
+O que a auditoria **não** leu: as 41 migrações de ponta a ponta (li a 031 e a
+041 e consultei as policies e funções vivas no banco, que é a verdade); o layout
+das telas grandes; o parser de preenchimento do contrato (tem suíte própria); o
+schema `gc_estudio` e as tabelas `card_*`, que são de outros projetos no mesmo
+banco.
+
 ### O que precisa de você
 
+- **Ligar a checagem de senha vazada no Supabase.** Authentication → Policies →
+  **Leaked password protection**. O Supabase passa a conferir toda senha nova
+  contra o HaveIBeenPwned e recusar as que já apareceram em vazamento. Um
+  clique, sem deploy, e não quebra senha existente. Está desligado, e o lint de
+  segurança do projeto aponta. Comprimento é a regra mais fraca que existe:
+  `senha12345678` tem 12 caracteres, passa na regra nova, e está em todas as
+  listas de senha vazada do mundo. Quem tem conta interna lê CPF e telefone de
+  cliente.
 - **Variáveis de ambiente do preview.** Settings → Environment Variables, e
   marcar também a caixa **Preview** em `NEXT_PUBLIC_SUPABASE_URL`,
   `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` e

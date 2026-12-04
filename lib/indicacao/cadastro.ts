@@ -1,6 +1,7 @@
 import { validateCPF } from '@/lib/validators/cpf'
 import { validarCelular } from '@/lib/validators/telefone'
 import { maiorDeIdade, IDADE_MINIMA } from '@/lib/indicacao/regras'
+import { MINIMO_PORTAL } from '@/lib/auth/senha'
 
 /**
  * A validação do formulário do Programa de Indicação, separada da rota.
@@ -13,7 +14,17 @@ import { maiorDeIdade, IDADE_MINIMA } from '@/lib/indicacao/regras'
 export const SEXOS = ['F', 'M', 'outro'] as const
 export type Sexo = (typeof SEXOS)[number]
 
-export const SENHA_MINIMA = 8
+/**
+ * O mesmo minimo do portal, nao um proprio.
+ *
+ * Era 8 ate 04/12/2026, de quando o programa nasceu. No mesmo dia o portal e o
+ * interno subiram para 12 e este ficou atras, justamente na unica conta que um
+ * estranho cria sozinho, sem admin no caminho, e cuja recuperacao de senha e
+ * manual. Aponta para a fonte unica para nao voltar a divergir em silencio.
+ *
+ * Nao mexe em quem ja tem conta: o minimo e cobrado ao DEFINIR, nunca ao entrar.
+ */
+export const SENHA_MINIMA = MINIMO_PORTAL
 
 export type DadosDeCadastro = {
   nome: string

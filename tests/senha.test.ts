@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { regrasDaSenha, MINIMO_PORTAL, MINIMO_INTERNO } from '@/lib/auth/senha'
+import { SENHA_MINIMA } from '@/lib/indicacao/cadastro'
 
 /**
  * O que esta suíte existe para impedir: uma lista de regras que nasce toda
@@ -66,5 +67,13 @@ describe('regras da senha', () => {
     // com valor. Exigir dele menos do que do influenciador é o avesso.
     expect(MINIMO_PORTAL).toBe(12)
     expect(MINIMO_INTERNO).toBeGreaterThanOrEqual(MINIMO_PORTAL)
+  })
+
+  it('o autocadastro do Programa de Indicação usa o MESMO mínimo', () => {
+    // Em 04/12/2026 o portal e o interno subiram para 12 e este ficou em 8 --
+    // justamente na única conta que um estranho cria sozinho, sem admin no
+    // caminho, e cuja recuperação de senha é manual. Três números para a mesma
+    // regra, e o mais frouxo na porta da rua.
+    expect(SENHA_MINIMA).toBe(MINIMO_PORTAL)
   })
 })
