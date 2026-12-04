@@ -7,7 +7,7 @@ import toast from 'react-hot-toast'
 import { createClient } from '@/lib/supabase/client'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import type { ResumoComissao } from '@/lib/commission'
-import { mensagemDeErro } from '@/lib/db-errors'
+import { conferirExclusao } from '@/lib/db-errors'
 import { motivoLinkInativo } from '@/lib/influencer-status'
 import type { Parceria } from '@/lib/partnership'
 import { can, type Role } from '@/lib/auth/roles'
@@ -192,8 +192,11 @@ export function InfluencersList({ influencers: initial, campaigns, canEdit = fal
 
   async function handleDelete(inf: { id: string; instagram_handle: string }) {
     const supabase = createClient()
-    const { error } = await supabase.from('influencers').delete().eq('id', inf.id)
-    if (error) { toast.error(mensagemDeErro(error.message, 'influencer')); return }
+    // `.select()` não é enfeite: sem ele, "apagou" e "não apagou nada" chegam
+    // iguais e o toast mente. Ver conferirExclusao.
+    const r = await supabase.from('influencers').delete().eq('id', inf.id).select('id')
+    const recado = conferirExclusao(r, 'influencer')
+    if (recado) { toast.error(recado); return }
     toast.success(`Influencer ${inf.instagram_handle} excluído.`)
     setExcluindoId(null)
     router.refresh()

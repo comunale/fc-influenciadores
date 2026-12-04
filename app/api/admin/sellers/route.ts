@@ -1,6 +1,6 @@
 import { requireRole, createClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
-import { mensagemDeErro } from '@/lib/db-errors'
+import { conferirExclusao } from '@/lib/db-errors'
 
 // GET — lista os vendedores que quem chamou pode ver.
 // Admin e financeiro veem todos; lojista só os da própria loja.
@@ -125,8 +125,9 @@ export async function DELETE(request: Request) {
     )
   }
 
-  const { error } = await supabase.from('sellers').delete().eq('id', id)
-  if (error) return NextResponse.json({ error: mensagemDeErro(error.message, 'vendedor') }, { status: 400 })
+  const r = await supabase.from('sellers').delete().eq('id', id).select('id')
+  const recado = conferirExclusao(r, 'vendedor')
+  if (recado) return NextResponse.json({ error: recado }, { status: 400 })
 
   return NextResponse.json({ ok: true })
 }

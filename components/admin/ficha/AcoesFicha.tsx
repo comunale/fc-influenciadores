@@ -6,7 +6,7 @@ import toast from 'react-hot-toast'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { createClient } from '@/lib/supabase/client'
-import { mensagemDeErro } from '@/lib/db-errors'
+import { conferirExclusao } from '@/lib/db-errors'
 
 /**
  * O que NÃO é edição de campo.
@@ -53,9 +53,11 @@ export function AcoesFicha({
     setLoading(true)
     // Mesmo caminho que a lista já usava: a RLS decide, e a FK de histórico
     // financeiro recusa apagar quem tem cupom.
-    const { error } = await createClient().from('influencers').delete().eq('id', influencerId)
+    const r = await createClient()
+      .from('influencers').delete().eq('id', influencerId).select('id')
     setLoading(false)
-    if (error) return toast.error(mensagemDeErro(error.message))
+    const recado = conferirExclusao(r, 'influenciador')
+    if (recado) return toast.error(recado)
     toast.success('Influenciador excluído.')
     router.push('/admin/influencers')
   }

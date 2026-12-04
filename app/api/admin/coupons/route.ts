@@ -38,10 +38,19 @@ export async function DELETE(request: Request) {
   }
 
   const supabase = await createClient()
-  const { error: dbErr } = await supabase.from('coupons').delete().in('id', ids)
+  const { data: apagados, error: dbErr } = await supabase
+    .from('coupons').delete().in('id', ids).select('id')
   if (dbErr) return NextResponse.json({ error: traduzErroDoBanco(dbErr.message) }, { status: 400 })
+  // Contar os que saíram, e não os que foram pedidos: a RLS pode recusar parte
+  // da lista em silêncio, e dizer "4 excluídos" quando saíram 2 é pior que o erro.
+  if (!apagados || apagados.length === 0) {
+    return NextResponse.json(
+      { error: 'Nenhum cupom foi excluído. Atualize a página e confira.' },
+      { status: 400 }
+    )
+  }
 
-  return NextResponse.json({ deleted: ids.length })
+  return NextResponse.json({ deleted: apagados.length })
 }
 
 // PATCH — edita dados de um cupom, respeitando o que o papel pode escrever

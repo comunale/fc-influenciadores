@@ -8,7 +8,7 @@ import { formatCurrency, formatDate } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import type { Campaign } from '@/lib/supabase/types'
-import { mensagemDeErro } from '@/lib/db-errors'
+import { conferirExclusao } from '@/lib/db-errors'
 
 type CampanhaComContagem = Campaign & { influencer_count?: number }
 
@@ -81,8 +81,9 @@ export function CampanhasList({ campaigns: initial, canEdit = false }: { campaig
 
   async function handleDelete(c: CampanhaComContagem) {
     const supabase = createClient()
-    const { error } = await supabase.from('campaigns').delete().eq('id', c.id)
-    if (error) { toast.error(mensagemDeErro(error.message, 'campanha')); return }
+    const r = await supabase.from('campaigns').delete().eq('id', c.id).select('id')
+    const recado = conferirExclusao(r, 'campanha')
+    if (recado) { toast.error(recado); return }
     toast.success(`Campanha "${c.name}" excluída.`)
     setExcluindoId(null)
     router.refresh()
