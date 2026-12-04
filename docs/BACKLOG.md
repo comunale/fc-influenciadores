@@ -842,6 +842,50 @@ Autorização conferida no banco ao vivo, não por comentário de migração:
 `contract_required` que o formulário de criação faz direto do navegador está
 barrada pelo Postgres para lojista e influenciador.
 
+### O link de todos apontou para o Supabase por meia hora (04/12/2026)
+
+**De quem foi:** meu. Em 03/12 eu pedi ao César que **apagasse e recriasse**
+quatro variáveis na Vercel na mão — a Vercel não converte `Secret` em `Config`,
+então não havia como editar. Duas das quatro eram URL
+(`NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SITE_URL`), e saiu a URL do Supabase
+no campo da `SITE_URL`. É o resultado previsível de um pedido de digitação
+manual de quatro valores parecidos.
+
+Depois eu conferi **uma só**: testei a do Supabase pelo preview (500 → 200) e
+parei. A `SITE_URL` eu nem li de volta, porque tinha concluído antes que ela
+"não precisava de Preview, já que todos os usos caem no mesmo endereço fixo".
+Esse mesmo raciocínio — *se der errado, o fallback cobre* — apareceu duas vezes:
+dispensou a conferência na hora, e dispensou a suspeita depois.
+
+**O que quebrou:** o link que a tela mostra e copia, o da ficha, o do portal, o
+QR do cupom (mandava o balcão para o banco), o QR do express, e o **texto do
+contrato gravado no banco** — que fica congelado quando o influenciador aceita.
+E o proxy, que é o pior: `new URL(NEXT_PUBLIC_SITE_URL).hostname` era o destino
+de um 301 **permanente** para quem abrisse pelo domínio `vercel.app`. O
+navegador guarda 301.
+
+**Por que ninguém viu:** os seis lugares tinham
+`process.env.NEXT_PUBLIC_SITE_URL || 'https://influenciadores.foxcycles.com.br'`.
+Esse `||` cobre a variável **ausente** e nunca a **errada**. A auditoria do mesmo
+dia leu esses seis lugares e passou por eles sem parar, porque o código lê certo
+— o defeito morava no valor, e auditoria de código não vê valor de configuração.
+
+**Como apareceu e como foi datado:** o César abriu o link de um influenciador e
+recebeu `{"error":"requested path is invalid"}` do Supabase. O minuto do estrago
+saiu de dado gravado: `contracts.corpo` do contrato gerado às 14:58 UTC tinha o
+endereço errado, e os de 23/11 tinham o certo.
+
+**Conserto:** `lib/site.ts`, fonte única que **confere antes de deixar valer** —
+host de `supabase.co` nunca é o site (é o banco), e valor que nem é URL também
+não serve; nos dois casos cai no domínio oficial. Os seis lugares e o proxy
+passaram a usá-la. O link voltou a funcionar com o deploy `cbb088d`, **antes** de
+a variável ser arrumada. Arrumar continua necessário: a guarda é rede, não cura,
+e sem a variável certa o preview não tem endereço próprio.
+
+**A regra que fica:** pedido meu de mudança manual de configuração não termina na
+mudança — termina na **leitura de volta de cada valor**, inclusive o que eu acho
+que não importa. O "não importa" é o sinal de que vou pular a conferência.
+
 ### Auditoria do repositório inteiro (04/12/2026)
 
 Varredura do repositório atrás de defeito, risco, escala, teste faltando e código
