@@ -240,6 +240,7 @@ export function InfluencersList({ influencers: initial, campaigns, canEdit = fal
           onSalvar={handleSave}
           onFechar={() => setShowForm(false)}
           onHandleChange={handleHandleChange}
+          podeDispensar={can(role, 'contracts.dispense')}
         />
       )}
       {/* Lista */}

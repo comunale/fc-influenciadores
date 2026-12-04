@@ -684,6 +684,113 @@ create a Supabase client`. O conector da Vercel desta máquina recusa a área de
 variáveis (403) e a CLI não está instalada, então não dá para consertar daqui.
 Foi por isso que esta entrega foi direto para a produção.
 
+### Papel Marketing (04/12/2026)
+
+O César pediu para liberar o sistema ao time de marketing sem dar Admin, e
+perguntou se era criar um "moderador". **Não era:** no banco `moderator` é o
+Lojista — daria a validação de cupom no balcão e negaria Influencers, Contratos
+e Dashboard, que é justamente o trabalho deles. `finance` também não serve:
+fecha período, paga e lê dado bancário.
+
+Papel novo `marketing`, rótulo "Marketing". Migração 040. **Pode** ver
+Dashboard, Cupons e Contratos; criar e editar influenciador, parceria e
+campanha; preencher a ficha (CPF, endereço, estado civil); e **definir fee e
+comissão** — decisão dele, com o risco aceito de um erro de digitação só
+aparecer no fechamento.
+
+Trancado no banco, não só na tela: `settlements` e `influencer_payment_info`
+seguem `is_admin() OR is_finance()`; `contract_templates`, `sellers` e
+`app_settings` seguem `is_admin()`; `DELETE` nas três tabelas de gestão segue
+só admin; dispensar contrato segue `requireAdmin()` na rota.
+
+**A consequência de `eh_interno()` que vale saber.** Essa função é o que abre
+LEITURA de `influencers`, `partnerships`, `coupons` e da lista de usuários.
+Marketing precisava das quatro, então entrou nela — e com isso herdou o que a
+função já dava ao Lojista: `coupons_insert_interno` (INSERT) e
+`coupons_update_interno` (UPDATE **só** em cupom `pending`). A camada de
+aplicação barra (`CAMPOS_POR_PAPEL.marketing` é lista vazia, e a rota de cupons
+exige `admin`/`finance`), mas quem abrir o devtools escreve direto pelo
+navegador. **Não era defeito novo desta entrega — era propriedade de
+`eh_interno()` desde a 014**, e a revisão desta entrega mandou consertar: a
+migração 041 passou `coupons_insert_interno` para `is_admin()` (ninguém insere
+cupom pela sessão: as duas rotas públicas usam service role e a
+`/api/admin/coupon-express` é só admin) e pôs as quatro colunas que faltavam na
+lista bloqueada do trigger de UPDATE. Ver as oito falhas abaixo.
+
+**Três coisas que apareceram e não eram o pedido:**
+
+1. **O Dashboard não tinha guard nenhum**, e a tela de Influencers também não.
+   O menu escondia do Lojista, mas digitar a URL carregava tudo — a RLS
+   limitava o que a tela *lia*, não o que ela *mostrava*. Os dois ganharam
+   guard. A fresta existia desde antes; ficou óbvia com mais gente dentro.
+2. **`/admin/validar` era um beco sem saída.** Quatro páginas mandavam para lá
+   quem não tinha permissão, de quando o Lojista era o único papel restrito —
+   para ele Validar *é* a casa. Virou `casaDoPapel()`, que nunca devolve uma
+   tela que o próprio papel não alcança: senão vira loop com o guard do destino.
+   Tem teste para a ausência de loop.
+3. **`podeEditar` da ficha também controlava o botão de dispensar contrato.**
+   Juntos, o Marketing veria um botão que a rota responde 403. Separado em
+   `podeDispensar`.
+
+O `tsc` achou dois `Record<Role, _>` que eu não sabia que existiam:
+`CAMPOS_POR_PAPEL` e `ROLE_HINT`. **Vale como regra:** papel novo quebra todo
+`Record<Role, _>` do projeto, e isso é bom — o compilador obriga a decidir.
+
+#### As oito falhas que a revisão de privilégio achou (04/12/2026)
+
+Nenhuma era explorável ainda: **não existe nenhum usuário `marketing` no banco**
+(conferido na produção), e é por isso que valeu revisar antes de publicar em vez
+de depois. Mas sete das oito estavam na produção, porque a migração 040 subiu
+antes do código.
+
+As duas lições que se repetem, e que valem para o próximo papel:
+
+- **Policy de RLS é por LINHA, não por COLUNA.** Dar UPDATE numa tabela dá
+  UPDATE em *toda* coluna dela, inclusive as que decidem dinheiro e autorização.
+  Onde a coluna importa mais que a linha, quem tranca é **trigger**. Três das
+  oito falhas são a mesma frase dita de três jeitos.
+- **Autorização mora em mais lugares do que a gente lembra.** Eram três camadas
+  (`proxy.ts`, guard de página + `lib/auth/roles.ts`, `AdminNav`) com a mesma
+  informação escrita três vezes. Eu atualizei duas.
+
+1. **`proxy.ts` não conhecia o papel, e isso tornava ele 100% inútil.** Era uma
+   terceira tabela papel→rota que eu nunca tinha aberto. Sem rota nenhuma para
+   `marketing`, o proxy mandava para `/admin`, que o próprio proxy recusava:
+   `ERR_TOO_MANY_REDIRECTS` no login. Conserto estrutural: `lib/auth/rotas.ts`
+   passou a ser a **única** tabela, lida pelo proxy e pelo menu. Tem teste
+   (`tests/rotas.test.ts`) que pergunta a coisa mais básica que ninguém
+   perguntava: "este papel alcança as telas dele?".
+2. **O Marketing dispensava contrato pela porta de trás.** `contract_required`
+   mora em `partnerships`, e a policy de UPDATE da 040 é cega a coluna — um
+   `update` pelo devtools ligava o link sem aceite no portal, que é exatamente a
+   autorização que o César reservou para si. Trancado com trigger
+   (`partnerships_guard_cr`, migração 041).
+3. **`commission_per_sale` não estava na lista bloqueada do trigger de cupom.**
+   O papel cujo lema é "nunca alcança dinheiro" podia inflar a comissão de um
+   cupom `pending`; o balcão validava sem desconfiar e o valor entrava no
+   fechamento. Pré-existente para o Lojista. Mais três colunas entraram junto:
+   `partnership_id`, `indicador_id`, `indicacao_premiado_em`.
+4. **INSERT de cupom pela sessão virou só admin** (item do `eh_interno()`
+   acima): inserir à mão pulava as travas anti-abuso da rota — telefone
+   repetido, CPF de influenciador, autoindicação.
+5. **`portal-access` PATCH devolve a senha em texto puro.** Eu havia passado os
+   três verbos ao Marketing; com o PATCH ele entrava como o influenciador,
+   definia uma senha e **aceitava o contrato por ele** — fabricando data, hora e
+   IP de um aceite que ninguém deu. Isso é mais forte do que dispensar contrato.
+   PATCH e DELETE voltaram a `admin`; o onboarding só precisa do POST.
+6. **Toda gravação de ficha pelo Marketing dava 400 depois de gravar metade.**
+   A tela manda sempre as sete chaves bancárias, mesmo para quem não as vê, e a
+   seção 3 da rota batia na RLS de `influencer_payment_info`. Pessoa e ficha
+   ficavam salvas, o toast dizia que falhou, e ele tentava de novo. A rota agora
+   descarta o bancário de quem não tem `influencers.payment`, e a tela nem manda.
+7. **A tela de Contratos ficaria permanentemente vazia.** `contracts.read`
+   liberado na aplicação, mas `contracts` só tinha policy para admin e
+   financeiro. Policy nova `contracts_gestor_read` (041).
+8. **O Marketing vê a lista de usuários internos** (nome, e-mail, papel), por
+   causa do `profiles_select` que já era de `eh_interno()`. Aceito como risco
+   baixo — é o time dele, e separar exigiria reescrever a leitura de perfis.
+
+
 ### Dispensar contrato (03/12/2026)
 
 O admin pode pôr um influenciador no ar sem aceite no portal, para o caso do

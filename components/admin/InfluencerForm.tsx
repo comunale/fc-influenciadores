@@ -47,6 +47,7 @@ export function InfluencerForm({
   onSalvar,
   onFechar,
   onHandleChange,
+  podeDispensar,
 }: {
   editando: boolean
   form: InfluencerFormState
@@ -56,6 +57,10 @@ export function InfluencerForm({
   onSalvar: (e: React.FormEvent) => void
   onFechar: () => void
   onHandleChange: (v: string) => void
+  /** Dispensar contrato é só do admin: o Marketing cadastra e negocia, mas não
+   *  autoriza parceria sem aceite. Sem este gate o Marketing via a caixa e a
+   *  escrita morria num erro de RLS que não explicava nada. */
+  podeDispensar: boolean
 }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center p-4 bg-black/60">
@@ -144,7 +149,7 @@ export function InfluencerForm({
           {/* Só ao criar: para parceria que já existe, a autorização vive na
               ficha, ao lado do status do contrato. Aqui a parceria ainda não
               existe, então é no formulário ou em lugar nenhum. */}
-          {!editando && (
+          {!editando && podeDispensar && (
             <label className="flex items-start gap-3 cursor-pointer">
               <input type="checkbox" checked={form.contrato_dispensado}
                 onChange={(e) => setForm((p) => ({ ...p, contrato_dispensado: e.target.checked }))}

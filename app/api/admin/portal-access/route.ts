@@ -124,7 +124,13 @@ export async function POST(request: Request) {
  */
 export async function PATCH(request: Request) {
   try {
-    const auth = await requireRole(['admin', 'marketing'])
+    // SÓ ADMIN, e por um motivo específico: esta rota DEVOLVE a senha nova em
+    // texto puro. Quem reseta pode entrar como o influenciador, definir uma
+    // senha e aceitar o contrato por ele -- fabricando data, hora e IP de um
+    // aceite que ninguém deu. Isso é mais forte do que dispensar contrato, que
+    // o dono reservou para si, e passar ao Marketing em 04/12 foi um erro meu:
+    // o onboarding precisa do POST, não disto.
+    const auth = await requireRole(['admin'])
     if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status })
 
     const { influencer_id } = await request.json()
@@ -160,10 +166,15 @@ export async function PATCH(request: Request) {
   }
 }
 
-/** Remove o acesso ao portal. O influenciador continua existindo. */
+/**
+ * Remove o acesso ao portal. O influenciador continua existindo.
+ *
+ * Só admin: apaga a conta de autenticação da pessoa (cascata). Criar acesso é
+ * onboarding e é do Marketing; destruir não.
+ */
 export async function DELETE(request: Request) {
   try {
-    const auth = await requireRole(['admin', 'marketing'])
+    const auth = await requireRole(['admin'])
     if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status })
 
     const { influencer_id } = await request.json()

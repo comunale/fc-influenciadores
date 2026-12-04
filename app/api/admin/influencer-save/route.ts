@@ -1,4 +1,5 @@
 import { requireRole, createClient } from '@/lib/supabase/server'
+import { can } from '@/lib/auth/roles'
 import { mensagemDeErro } from '@/lib/db-errors'
 import { NextResponse } from 'next/server'
 import type { Database } from '@/lib/supabase/types'
@@ -114,8 +115,15 @@ export async function POST(request: Request) {
       if (error) return NextResponse.json({ error: mensagemDeErro(error.message) }, { status: 400 })
     }
 
-    // 3) O bancário.
-    const banco = recolher(corpo, CAMPOS_BANCO)
+    // 3) O bancário. Só quem paga.
+    //
+    // O gate não é zelo: a tela manda SEMPRE as seis chaves bancárias, mesmo
+    // para quem não as vê (`inicial` as inclui, e string vazia virava null, não
+    // undefined). Sem isto, toda gravação de ficha pelo Marketing entrava aqui,
+    // batia na RLS de influencer_payment_info e devolvia 400 -- depois de as
+    // seções 1 e 2 já terem gravado. A pessoa e a ficha ficavam salvas, o toast
+    // dizia que falhou, e ele tentava de novo.
+    const banco = can(auth.role, 'influencers.payment') ? recolher(corpo, CAMPOS_BANCO) : {}
     if (Object.keys(banco).length) {
       const { error } = await supabase.from('influencer_payment_info').upsert(
         { influencer_id, ...banco, updated_at: new Date().toISOString(), updated_by: auth.userId },
