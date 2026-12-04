@@ -333,23 +333,42 @@ export function FichaInfluencer({
         </Secao>
 
         <Secao titulo="Contrato">
-          {contrato ? (
+          {/* Ordem de leitura, da verdade mais forte para a mais fraca.
+              Um ACEITE existente vence tudo: numa parceria ao mesmo tempo
+              isenta e aceita, pôr a isenção na frente escondia o aceite e, com
+              ele, o único link para a prova. Depois vem a isenção, senão uma
+              parceria dispensada seguia mostrando "Aguardando aceite" em
+              amarelo logo depois de o admin ligar o link. */}
+          {contrato?.status === 'aceito' ? (
             <>
-              <p className={`text-sm ${contrato.status === 'aceito' ? 'text-[#00ff87]' : 'text-yellow-500'}`}>
-                {contrato.status === 'aceito'
-                  ? `Aceito em ${contrato.accepted_at && new Date(contrato.accepted_at).toLocaleString('pt-BR')}`
-                  : 'Aguardando aceite'}
+              <p className="text-sm text-[#00ff87]">
+                Aceito em {contrato.accepted_at && new Date(contrato.accepted_at).toLocaleString('pt-BR')}
               </p>
               <Link href={`/admin/contratos/${contrato.id}`}
                 className="text-[#00ff87] hover:underline text-sm mt-2 inline-block">
                 Ver contrato →
               </Link>
             </>
+          ) : parceria?.contract_required === false ? (
+            <>
+              <p className="text-gray-500 text-sm">Isenta de contrato.</p>
+              {contrato && (
+                <Link href={`/admin/contratos/${contrato.id}`}
+                  className="text-gray-500 hover:text-white underline text-xs mt-2 inline-block">
+                  Ver o contrato cancelado →
+                </Link>
+              )}
+            </>
+          ) : contrato ? (
+            <>
+              <p className="text-sm text-yellow-500">Aguardando aceite</p>
+              <Link href={`/admin/contratos/${contrato.id}`}
+                className="text-[#00ff87] hover:underline text-sm mt-2 inline-block">
+                Ver contrato →
+              </Link>
+            </>
           ) : (
-            <p className="text-gray-500 text-sm">
-              {parceria?.contract_required === false
-                ? 'Dispensado: assinado fora do sistema.' : 'Nenhum contrato gerado.'}
-            </p>
+            <p className="text-gray-500 text-sm">Nenhum contrato gerado.</p>
           )}
 
           {/* A autorização do admin mora aqui, ao lado do status que a motiva. */}

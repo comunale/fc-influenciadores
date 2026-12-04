@@ -703,6 +703,38 @@ questionar uma parceria isenta, o sistema não tem resposta.
 `lib/contracts/dispensa.ts` guarda a única regra destrutiva do lote: contrato
 `aceito` ou `descumprido` nunca é tocado. Tem teste próprio por isso.
 
+**O que a revisão achou depois (04/12/2026).** Seis defeitos, cinco deles
+capazes de custar dinheiro ou apagar prova. Vale registrar o padrão, porque os
+dois primeiros se repetem:
+
+1. **Função pura com teste próprio não protege nada se a escrita não reafirma a
+   condição.** `dispensa.ts` recusava mexer em contrato aceito, e o teste
+   provava — mas a rota lia o status e escrevia com `where id`. Um aceite no
+   portal nesse intervalo era sobrescrito por `'cancelado'`: `accepted_at`, IP
+   e user-agent ficavam na linha sem ninguém ler, e
+   `registrar_descumprimento` passava a recusar para sempre, então a multa
+   daquele contrato nunca mais seria cobrável. Hoje a escrita reafirma o status
+   (`.eq('status', <o que leu>)`) e zero linhas vira 409. **Se alguém tirar
+   aquele `eq`, os testes continuam verdes.**
+2. **Coluna nova tem de entrar em todo lugar que copia a linha.**
+   `influencer-renew` copia quinze colunas para a parceria nova e não copiava
+   esta. Como ela é `default true`, renovar apagava a dispensa e derrubava o
+   link — que não muda ao renovar, é o que está na bio da pessoa.
+3. Voltar a exigir reabria o texto congelado, que podia dizer a comissão
+   antiga; agora regera antes de reabrir.
+4. O portal do influenciador não conhecia `'cancelado'` — prometia que o link
+   ligaria ao aceitar (já estava no ar) e oferecia um botão que o banco recusa
+   para sempre. Agora tem estado só-leitura.
+5. A ficha trazia o contrato aceito de parceria **encerrada**, e isso escondia
+   o próprio botão de dispensar.
+6. Texto cru do Postgres indo para o navegador num dos ramos.
+
+Autorização conferida no banco ao vivo, não por comentário de migração:
+`is_admin()` é `role = 'admin' and active = true`, e
+`partnerships_write_admin` é `FOR ALL` com `using`/`with check`. A escrita de
+`contract_required` que o formulário de criação faz direto do navegador está
+barrada pelo Postgres para lojista e influenciador.
+
 ### O que precisa de você
 
 - **Variáveis de ambiente do preview.** Settings → Environment Variables, e

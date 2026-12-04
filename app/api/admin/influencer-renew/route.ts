@@ -80,6 +80,11 @@ export async function POST(request: Request) {
     validity_days: Number(termos?.validity_days ?? atual.validity_days),
     coupon_title: atual.coupon_title,
     coupon_description: atual.coupon_description,
+    // Carrega a dispensa de contrato. A coluna é `default true`, então deixá-la
+    // de fora fazia a parceria nova nascer exigindo aceite: quem assinou no
+    // papel e não tem conta no portal perdia o link -- e o link não muda ao
+    // renovar, é o que está na bio e no story dele.
+    contract_required: atual.contract_required,
   }).select('id').single()
 
   if (erroCriar) {
@@ -98,7 +103,9 @@ export async function POST(request: Request) {
   // Renovar gera contrato novo, e o link fica desligado até o influenciador
   // aceitar. É a borda mais afiada desta entrega: quem renova numa sexta pode
   // passar o fim de semana sem link se não avisar a pessoa.
-  if (nova?.id) await sincronizarContrato(nova.id)
+  // Parceria isenta não gera contrato: ele nasceria 'aguardando' e ficaria para
+  // sempre na tela de Contratos esperando um aceite que não vem.
+  if (nova?.id && atual.contract_required !== false) await sincronizarContrato(nova.id)
 
   return NextResponse.json({ ok: true })
 }

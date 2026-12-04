@@ -42,6 +42,15 @@ export function ContratoAceite({
 
   const aceito = status === 'aceito'
 
+  // O admin dispensou o contrato: assinado por fora, link já no ar. Antes de
+  // 03/12/2026 'cancelado' nunca chegava aqui, e sem este caso a tela caía toda
+  // no fluxo "ainda não aceito": prometia que o link ligaria ao aceitar (já
+  // está ligado) e oferecia um botão Aceitar que o banco recusa para sempre,
+  // porque portal_aceitar_contrato exige status 'aguardando'.
+  const dispensado = status === 'cancelado'
+  // Nada a fazer nesta tela, nos dois casos. Só leitura.
+  const semAcao = aceito || dispensado
+
   async function salvarDados(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
@@ -75,6 +84,10 @@ export function ContratoAceite({
           <p className="text-[#00ff87] text-sm mt-1">
             Aceito em {aceitoEm && new Date(aceitoEm).toLocaleString('pt-BR')}
           </p>
+        ) : dispensado ? (
+          <p className="text-[#00ff87] text-sm mt-1">
+            Seu link está no ar. Não é preciso aceitar nada aqui.
+          </p>
         ) : (
           <p className="text-gray-500 text-sm mt-1">
             Seu link começa a funcionar assim que você aceitar.
@@ -83,7 +96,7 @@ export function ContratoAceite({
       </div>
 
       {/* Dados de qualificação */}
-      {!aceito && (
+      {!semAcao && (
         <form
           onSubmit={salvarDados}
           className="bg-[#141414] border border-[#1e1e1e] rounded-2xl p-5 flex flex-col gap-4"
@@ -146,7 +159,11 @@ export function ContratoAceite({
       <div className="bg-[#141414] border border-[#1e1e1e] rounded-2xl overflow-hidden">
         <div className="px-5 py-3 border-b border-[#1e1e1e]">
           <span className="text-gray-400 text-sm font-medium">
-            {aceito ? 'Texto aceito por você' : 'Leia antes de aceitar'}
+            {aceito
+              ? 'Texto aceito por você'
+              : dispensado
+                ? 'Contrato dispensado'
+                : 'Leia antes de aceitar'}
           </span>
         </div>
         <pre className="px-5 py-4 text-gray-300 text-sm whitespace-pre-wrap font-sans leading-relaxed max-h-[36rem] overflow-y-auto">
@@ -158,6 +175,12 @@ export function ContratoAceite({
         <p className="text-gray-600 text-xs leading-relaxed">
           Este é o texto exato que você aceitou, guardado como estava naquele
           momento. Alterações posteriores no modelo não mudam este contrato.
+        </p>
+      ) : dispensado ? (
+        <p className="text-gray-600 text-xs leading-relaxed">
+          A FoxCycles registrou que a sua parceria foi acertada fora do sistema.
+          Este texto fica aqui para consulta e não precisa de aceite. Se não foi
+          isso que vocês combinaram, fale com quem cuida da sua parceria.
         </p>
       ) : faltaDados ? (
         <div className="bg-[#141414] border border-yellow-900/40 rounded-2xl p-5">

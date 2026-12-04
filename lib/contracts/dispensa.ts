@@ -19,6 +19,10 @@ export function statusAoDispensar(
     // história, e história não se reescreve.
     return atual === 'aguardando' || atual === 'rascunho' ? 'cancelado' : null
   }
-  // Voltando a exigir: só desfaz o cancelamento que esta própria dispensa fez.
+  // Voltando a exigir: reabre QUALQUER contrato cancelado, sem distinguir quem
+  // cancelou. Hoje isso é exato, porque esta rota é a única coisa no sistema
+  // que escreve 'cancelado' em contracts (a de settlements escreve na tabela
+  // settlements, que é outra). Se algum dia aparecer um cancelamento manual,
+  // isto passa a reabrir o cancelamento dele também.
   return atual === 'cancelado' ? 'aguardando' : null
 }

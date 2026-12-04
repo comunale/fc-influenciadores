@@ -38,20 +38,25 @@ export default async function FichaPage({
 
   if (!influencer) notFound()
 
+  const parcerias = (influencer.partnerships ?? []) as unknown as Parceria[]
+  const parceria = parceriaAtiva(parcerias)
+
   // As outras quatro fontes da mesma pessoa.
   const [{ data: ficha }, { data: banco }, { data: acesso }, { data: contrato }] = await Promise.all([
     supabase.from('influencer_ficha').select('*').eq('influencer_id', id).maybeSingle(),
     supabase.from('influencer_payment_info').select('*').eq('influencer_id', id).maybeSingle(),
     supabase.from('admin_profiles').select('id, email').eq('influencer_id', id).maybeSingle(),
+    // O contrato da parceria ATIVA, e só dele. Duas armadilhas já caímos aqui:
+    // sem filtro nenhum vinha o contrato mais recente da TABELA INTEIRA; e
+    // filtrando por todas as parcerias da pessoa vinha o contrato aceito de uma
+    // parceria JÁ ENCERRADA -- a tela dizia "Aceito em <data velha>" ao lado de
+    // uma parceria nova sem contrato, e escondia o botão de dispensar, que era a
+    // única saída. `in` com lista vazia devolve nada; `eq` com '' quebra o uuid.
     supabase.from('contracts')
       .select('id, status, accepted_at, partnership_id')
-      .order('created_at', { ascending: false })
-      .limit(1)
+      .in('partnership_id', parceria ? [parceria.id] : [])
       .maybeSingle(),
   ])
-
-  const parcerias = (influencer.partnerships ?? []) as unknown as Parceria[]
-  const parceria = parceriaAtiva(parcerias)
   const cupons = (influencer.coupons ?? []) as unknown as {
     id: string; verified: boolean; paid: boolean; created_at: string
     commission_per_sale: number | null; partnership_id: string | null
