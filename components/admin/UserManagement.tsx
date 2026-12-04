@@ -9,6 +9,8 @@ import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { formatDate } from '@/lib/utils'
 import { ROLES, ROLE_LABELS, type Role } from '@/lib/auth/roles'
+import { RegrasDaSenha } from '@/components/ui/RegrasDaSenha'
+import { MINIMO_INTERNO, regrasDaSenha } from '@/lib/auth/senha'
 
 // Dica curta ao lado do nome do papel, so na tela de criacao.
 const ROLE_HINT: Record<Role, string> = {
@@ -127,7 +129,9 @@ export function UserManagement({
   }
 
   async function handleChangePassword(id: string) {
-    if (newPassword.length < 8) { toast.error('Senha deve ter ao menos 8 caracteres.'); return }
+    if (newPassword.length < MINIMO_INTERNO) {
+      toast.error(`Senha deve ter ao menos ${MINIMO_INTERNO} caracteres.`); return
+    }
     setLoading(true)
     const res = await fetch('/api/admin/change-password', {
       method: 'POST',
@@ -168,9 +172,14 @@ export function UserManagement({
             <Input label="E-mail *" type="email" placeholder="joao@foxcycles.com.br" value={createForm.email}
               onChange={(e) => setCreateForm((p) => ({ ...p, email: e.target.value }))}
               required disabled={loading} />
-            <Input label="Senha inicial *" type="password" placeholder="Mínimo 8 caracteres" value={createForm.password}
-              onChange={(e) => setCreateForm((p) => ({ ...p, password: e.target.value }))}
-              required disabled={loading} />
+            <div className="flex flex-col gap-1.5">
+              <Input label="Senha inicial *" type="password" value={createForm.password}
+                onChange={(e) => setCreateForm((p) => ({ ...p, password: e.target.value }))}
+                required disabled={loading} />
+              <RegrasDaSenha regras={regrasDaSenha({
+                senha: createForm.password, minimo: MINIMO_INTERNO,
+              })} />
+            </div>
             <div>
               <label className="text-sm text-gray-300 block mb-1.5">Tipo *</label>
               <select
@@ -259,7 +268,7 @@ export function UserManagement({
                 <p className="text-sm text-gray-300">Alterar senha de <span className="text-white font-medium">{u.name}</span></p>
                 <div className="flex gap-2 items-end">
                   <Input
-                    label="Nova senha (mín. 8 caracteres)"
+                    label="Nova senha"
                     type="password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
@@ -270,6 +279,9 @@ export function UserManagement({
                   <Button size="sm" loading={loading} onClick={() => handleChangePassword(u.id)}>Salvar</Button>
                   <Button size="sm" variant="outline" onClick={() => setPasswordId(null)} disabled={loading}>Cancelar</Button>
                 </div>
+                <RegrasDaSenha regras={regrasDaSenha({
+                  senha: newPassword, minimo: MINIMO_INTERNO,
+                })} />
               </div>
             ) : deletingId === u.id ? (
               <div className="flex flex-col gap-3 bg-red-950/30 border border-red-900 rounded-lg p-4 -mx-1">

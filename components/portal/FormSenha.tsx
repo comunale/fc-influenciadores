@@ -5,9 +5,8 @@ import { useRouter } from 'next/navigation'
 import toast from 'react-hot-toast'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-
-/** Mesmo mínimo da rota. Subiu de 8 para 12 em 02/10/2026. */
-const MINIMO = 12
+import { RegrasDaSenha } from '@/components/ui/RegrasDaSenha'
+import { MINIMO_PORTAL, regrasDaSenha } from '@/lib/auth/senha'
 
 /**
  * O influenciador define a própria senha.
@@ -25,8 +24,8 @@ export function FormSenha({ primeiraVez }: { primeiraVez: boolean }) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
 
-    if (form.nova.length < MINIMO) {
-      return toast.error(`A senha nova precisa ter ao menos ${MINIMO} caracteres.`)
+    if (form.nova.length < MINIMO_PORTAL) {
+      return toast.error(`A senha nova precisa ter ao menos ${MINIMO_PORTAL} caracteres.`)
     }
     if (form.nova !== form.repetir) {
       return toast.error('As duas senhas novas não são iguais.')
@@ -51,6 +50,16 @@ export function FormSenha({ primeiraVez }: { primeiraVez: boolean }) {
     else router.refresh()
   }
 
+  // As regras ficam à vista enquanto ela digita, e não só no erro depois de
+  // enviar -- num campo de senha ela não consegue reler o que escreveu.
+  const regras = regrasDaSenha({
+    senha: form.nova,
+    minimo: MINIMO_PORTAL,
+    repetir: form.repetir,
+    diferenteDe: form.atual,
+    rotuloDiferente: primeiraVez ? 'a senha que a FoxCycles enviou' : 'a senha atual',
+  })
+
   return (
     <form
       onSubmit={handleSubmit}
@@ -68,13 +77,13 @@ export function FormSenha({ primeiraVez }: { primeiraVez: boolean }) {
       <Input
         label="Sua nova senha"
         type="password"
-        placeholder={`ao menos ${MINIMO} caracteres`}
         value={form.nova}
         onChange={(e) => setForm((p) => ({ ...p, nova: e.target.value }))}
         autoComplete="new-password"
         required
         disabled={loading}
       />
+      <RegrasDaSenha regras={regras} />
       <Input
         label="Repita a nova senha"
         type="password"

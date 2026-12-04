@@ -1,5 +1,6 @@
 import { createClient, createAdminClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
+import { MINIMO_INTERNO } from '@/lib/auth/senha'
 
 export async function POST(request: Request) {
   try {
@@ -23,8 +24,11 @@ export async function POST(request: Request) {
     if (!userId || !password) {
       return NextResponse.json({ error: 'userId e password são obrigatórios.' }, { status: 400 })
     }
-    if (password.length < 8) {
-      return NextResponse.json({ error: 'Senha deve ter ao menos 8 caracteres.' }, { status: 400 })
+    if (password.length < MINIMO_INTERNO) {
+      return NextResponse.json(
+        { error: `Senha deve ter ao menos ${MINIMO_INTERNO} caracteres.` },
+        { status: 400 }
+      )
     }
 
     const adminClient = createAdminClient()

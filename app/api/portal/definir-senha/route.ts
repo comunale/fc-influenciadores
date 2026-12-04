@@ -1,9 +1,7 @@
 import { requireRole, createAdminClient } from '@/lib/supabase/server'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
-
-/** Mínimo de 12. Era 8 -- subiu junto com a decisão de 02/10 sobre a assinatura. */
-const MINIMO = 12
+import { MINIMO_PORTAL } from '@/lib/auth/senha'
 
 /**
  * O influenciador define a própria senha.
@@ -26,9 +24,9 @@ export async function POST(request: Request) {
     if (!senha_atual || !senha_nova) {
       return NextResponse.json({ error: 'Informe a senha atual e a nova.' }, { status: 400 })
     }
-    if (String(senha_nova).length < MINIMO) {
+    if (String(senha_nova).length < MINIMO_PORTAL) {
       return NextResponse.json(
-        { error: `A senha nova precisa ter ao menos ${MINIMO} caracteres.` },
+        { error: `A senha nova precisa ter ao menos ${MINIMO_PORTAL} caracteres.` },
         { status: 400 }
       )
     }
