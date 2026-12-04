@@ -1,5 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/server'
 import { preencher, type DadosDoContrato, type Preenchimento } from './preencher'
+import { siteUrl } from '@/lib/site'
 
 /**
  * Monta o contrato de uma parceria a partir do que o sistema sabe.
@@ -89,7 +90,7 @@ export async function montarContrato(
     .eq('influencer_id', inf.id)
     .maybeSingle()
 
-  const site = process.env.NEXT_PUBLIC_SITE_URL || 'https://influenciadores.foxcycles.com.br'
+  const site = siteUrl()
 
   const dados: DadosDoContrato = {
     influenciador: {

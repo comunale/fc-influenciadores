@@ -13,8 +13,9 @@ import type { Parceria } from '@/lib/partnership'
 import { can, type Role } from '@/lib/auth/roles'
 import { InfluencerForm } from './InfluencerForm'
 import { Button } from '@/components/ui/button'
+import { siteUrl } from '@/lib/site'
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://influenciadores.foxcycles.com.br'
+const SITE_URL = siteUrl()
 
 interface InfluencerRow {
   id: string

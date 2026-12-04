@@ -10,6 +10,7 @@ import type { ResumoComissao } from '@/lib/commission'
 import type { Parceria } from '@/lib/partnership'
 import { AcessoDoPortal } from './AcessoDoPortal'
 import { DispensarContrato } from './DispensarContrato'
+import { siteUrl } from '@/lib/site'
 
 /**
  * A ficha do influenciador: a pessoa inteira numa tela, com UM botão de editar.
@@ -147,7 +148,7 @@ export function FichaInfluencer({
     setEditando(false)
   }
 
-  const site = process.env.NEXT_PUBLIC_SITE_URL || 'https://influenciadores.foxcycles.com.br'
+  const site = siteUrl()
 
   return (
     <div className="flex flex-col gap-6">

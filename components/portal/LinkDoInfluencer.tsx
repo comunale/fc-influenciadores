@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import toast from 'react-hot-toast'
+import { siteUrl } from '@/lib/site'
 
 /**
  * O link que o influenciador põe na bio e nos stories.
@@ -12,7 +13,7 @@ import toast from 'react-hot-toast'
  */
 export function LinkDoInfluencer({ couponCode }: { couponCode: string }) {
   const [copiado, setCopiado] = useState(false)
-  const base = process.env.NEXT_PUBLIC_SITE_URL || 'https://influenciadores.foxcycles.com.br'
+  const base = siteUrl()
   const url = `${base}/c/${couponCode}`
 
   async function copiar() {

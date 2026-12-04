@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
+import { siteUrl } from '@/lib/site'
 
 /**
  * QR do link do influenciador, para o CLIENTE gerar o próprio cupom no balcão.
@@ -30,8 +31,8 @@ export function ExpressQR({
   validityDays: number
 }) {
   const [qr, setQr] = useState('')
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://influenciadores.foxcycles.com.br'
-  const url = `${siteUrl}/c/${couponCode}`
+  const site = siteUrl()
+  const url = `${site}/c/${couponCode}`
 
   useEffect(() => {
     QRCode.toDataURL(url, { width: 480, margin: 1 })

@@ -5,6 +5,7 @@ import QRCode from 'qrcode'
 import toast from 'react-hot-toast'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import type { Coupon, Influencer } from '@/lib/supabase/types'
+import { siteUrl } from '@/lib/site'
 
 /**
  * So o que o cartao desenha, e NADA mais.
@@ -46,8 +47,8 @@ export function CouponCard({ coupon }: CouponCardProps) {
   const couponRef = useRef<HTMLDivElement>(null)
   const [qrDataUrl, setQrDataUrl] = useState<string>('')
   const [busy, setBusy] = useState<'jpg' | 'print' | null>(null)
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://influenciadores.foxcycles.com.br'
-  const qrUrl = `${siteUrl}/admin/validar?codigo=${coupon.coupon_number}`
+  const site = siteUrl()
+  const qrUrl = `${site}/admin/validar?codigo=${coupon.coupon_number}`
 
   // Gera QR Code como data URL (mais compatível com html-to-image que <canvas>)
   useEffect(() => {

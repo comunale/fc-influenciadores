@@ -8,6 +8,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 // ERR_TOO_MANY_REDIRECTS no login, e nenhum guard de página chegava a rodar.
 import { alcancaRota } from '@/lib/auth/rotas'
 import { casaDoPapel } from '@/lib/auth/roles'
+import { siteUrl } from '@/lib/site'
 
 export async function proxy(request: NextRequest) {
   // Redireciona domínio legado Vercel → domínio customizado (301 permanente)
@@ -17,10 +18,15 @@ export async function proxy(request: NextRequest) {
   // para o domínio oficial, que está rodando OUTRA versão do código — e a
   // página que ela queria testar aparece como 404. Descoberto em 23/11/2026,
   // ao subir o preview do Programa de Indicação.
+  //
+  // O destino sai de `siteUrl()`, que confere o valor da variável -- e não da
+  // variável crua. Em 04/12/2026 `NEXT_PUBLIC_SITE_URL` foi para a Vercel com a
+  // URL do Supabase, e este 301 passou a mandar quem abrisse pelo `vercel.app`
+  // para o banco de dados. Redirecionamento permanente o navegador guarda: um
+  // valor errado por meia hora prende a pessoa no endereço errado muito depois
+  // de a variável ser arrumada.
   const emProducao = process.env.VERCEL_ENV === 'production' || !process.env.VERCEL_ENV
-  const customDomain = process.env.NEXT_PUBLIC_SITE_URL
-    ? new URL(process.env.NEXT_PUBLIC_SITE_URL).hostname
-    : null
+  const customDomain = new URL(siteUrl()).hostname
   const currentHost = request.headers.get('host') || ''
   if (emProducao && customDomain && currentHost !== customDomain && currentHost.includes('vercel.app')) {
     const target = new URL(request.url)
