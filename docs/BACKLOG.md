@@ -948,16 +948,181 @@ das telas grandes; o parser de preenchimento do contrato (tem suíte própria); 
 schema `gc_estudio` e as tabelas `card_*`, que são de outros projetos no mesmo
 banco.
 
+### A lentidão da navegação: onde o tempo estava de verdade (04/12/2026)
+
+O César disse "sinto a ferramenta lenta para usar". Eu medi três páginas em
+produção, vi 447 ms na página com banco contra 97 ms na estática, e entreguei a
+**geografia** como causa: Supabase em `us-west-1`, funções da Vercel em `iad1`.
+Previ que mudar a região devolveria ~350 ms. Ele aprovou, eu mudei (a Vercel
+agora roda em `sfo1`, vizinha do banco) e o ganho real foi **~100 ms**, parte
+disso possivelmente ruído.
+
+Então eu medi o que devia ter medido antes:
+
+| O quê | Tempo |
+|---|---|
+| Banco executando a consulta da página (`EXPLAIN ANALYZE`, index scan) | **0,098 ms** |
+| Uma chamada à API do Supabase, conexão TLS já aberta | **216–637 ms** |
+| Página dinâmica sem nenhuma chamada ao Supabase | ~50 ms |
+| Brasil → borda da Vercel (TLS concluído) | 27 ms |
+
+O custo é **por chamada**, igual do Brasil e de dentro da função. Geografia
+nunca ia resolver isso. A conta que vale é:
+
+```
+tempo da tela ≈ 50 ms + 220 ms × (nº de consultas EM SEQUÊNCIA)
+```
+
+E a navegação do admin fazia **quatro** antes de buscar qualquer dado:
+`getUser()` e o perfil no `proxy.ts`, e os mesmos dois de novo na página, via
+`getUsuarioAtual()`. ~880 ms por clique, **metade perguntando duas vezes a
+mesma coisa** — o proxy acabava de validar quem era e a página jogava fora.
+(As consultas de dados de cada tela já estavam em `Promise.all`, em todas.)
+
+O conserto, escolhido pelo César entre três opções:
+
+- **`getClaims()` no lugar de `getUser()`** (`proxy.ts`, `lib/supabase/server.ts`).
+  O projeto assina o token com ES256 — chave pública em
+  `/auth/v1/.well-known/jwks.json` — então a assinatura é conferida dentro da
+  própria função, sem rede. Mata 2 das 4. **Já está no ar, não depende de nada.**
+- **Papel, nome, loja e `active` dentro do token** (migração 042 + hook). Mata as
+  outras 2. Depende de três cliques dele — ver "O que precisa de você".
+
+**Dizer "não consulta o Supabase nenhuma vez" seria mentira**, e eu escrevi isso
+em três lugares antes de conferir. `getClaims()` busca a chave pública no
+primeiro uso e a cada 10 minutos depois (`JWKS_TTL` do auth-js), e esse cache é
+por instância — o proxy e o render da página são bundles separados, com caches
+separados. O certo: a navegação deixa de fazer de 2 a 4 chamadas por clique, e
+de vez em quando paga uma. Na Vercel, onde a instância vive pouco, isso acontece
+mais do que num servidor fixo.
+
+E a varredura não estava completa quando eu disse que estava: **sete arquivos
+continuaram chamando `getUser()`**, entre eles `/admin/validar`, a tela do
+balcão — a mais usada do sistema e a que eu tinha acabado de chamar de
+consertada. Todos convertidos em 04/12/2026, e agora um teste varre `app/`,
+`lib/` e `proxy.ts` procurando `auth.getUser(`: a próxima que voltar quebra a
+suíte. O portal e a área de indicação, que faziam três chamadas em sequência,
+passaram a fazer uma (a identidade sai do token e o influencer vem embutido na
+consulta do perfil).
+
+`lib/auth/claims.ts` é o único lugar que lê o token, e tem teste próprio (15
+casos). A regra que ele carrega: **nada de permissão é adivinhado**. Token sem
+papel, sem nome, sem `active` booleano, com papel que não existe, ou com
+validade maior que 15 minutos não vira perfil — cai no banco, que custa 220 ms e
+acerta. É o oposto do `|| padrão`, que cobre o ausente e nunca o errado (ver a
+seção do link quebrado, no mesmo dia).
+
+#### O que a troca criou, e o que ela desenterrou
+
+Trocar `getUser()` por `getClaims()` parece troca de nome. Não é: `getUser()`
+perguntava ao servidor, e a resposta dele também respondia "esta sessão ainda
+existe?". `getClaims()` só responde "este token foi assinado por nós".
+
+1. **Excluir um usuário prendia ele numa tela de login que redirecionava para si
+   mesma.** O token continuava passando a assinatura, o perfil não existia mais,
+   e o proxy mandava `/admin/login` para `/admin/login`:
+   ERR_TOO_MANY_REDIRECTS por até uma hora, sem conseguir nem entrar com outra
+   conta. Agora, token válido sem perfil no banco = desloga e deixa a tela de
+   login abrir. E a trava contra mandar uma rota para si mesma passou a morar no
+   **caminho** por onde todo redirecionamento do proxy sai — é a terceira vez que
+   esse laço aparece neste arquivo, e lembrar de cada caso não funcionou.
+2. **Todo redirecionamento do proxy jogava fora os cookies renovados.**
+   `getClaims()` renova o token quando ele está perto de expirar e escreve os
+   cookies novos na resposta — mas um `NextResponse.redirect` novo não levava
+   nenhum deles, nos dez redirects do arquivo. O navegador ficava com o refresh
+   token que o Supabase já invalidou, e a sessão morria sozinha: o "fui
+   deslogado do nada". Era bug antigo; encurtar o token para 15 minutos faria um
+   refresh cair dentro do proxy quatro vezes mais vezes. Pelo mesmo motivo, o
+   `signOut()` de usuário inativo **não deslogava ninguém** — os cookies limpos
+   também iam embora com a resposta descartada.
+3. **O proxy podia devolver 500 em todas as rotas do matcher.** `getClaims()`
+   *levanta* erro (em vez de devolver) para o que não é erro de autenticação:
+   algoritmo desconhecido numa rotação de chave, `exp` ausente, WebCrypto
+   indisponível. Isso derrubaria também os links públicos de WhatsApp `/c`, `/i`
+   e `/indique`, que não têm nada a ver com login. Agora tem `try/catch`, e o
+   erro vai para o log em vez de virar "não logado" silencioso. As quatro
+   leituras de token do projeto passaram a sair pela MESMA função
+   (`identidade`, em `lib/supabase/server.ts`) — as rotas de `/api` não passam
+   pelo proxy, então lá o `try/catch` dela é a única rede.
+4. **O conserto do item 1 virou "a equipe toda deslogada" na primeira
+   instabilidade do Supabase.** Achado por uma segunda revisão, depois de eu
+   dar o item 1 por resolvido. `.single()` devolve `data: null` tanto para
+   "esta pessoa não existe" quanto para "não consegui falar com o banco" —
+   timeout, pool cheio, 5xx. Eu li os dois como exclusão e chamei `signOut()`.
+   E `signOut()` sem argumento é **`scope: 'global'`**: revoga TODAS as sessões
+   da pessoa, em todos os aparelhos (conferido em
+   `node_modules/@supabase/auth-js/.../GoTrueClient.js:3176`). Dez segundos de
+   PostgREST instável = todo mundo que clicasse perdia a sessão no celular e no
+   computador. Agora é `maybeSingle()` com o erro conferido à parte: falha de
+   leitura barra o acesso e não desloga ninguém, e a exclusão de verdade usa
+   `scope: 'local'` — para quem foi excluído dá no mesmo, e se a classificação
+   errar de novo o estrago para no navegador.
+5. **E o laço do item 1 voltava pelo `indicador`** no dia em que o hook fosse
+   ligado. O conserto do item 1 mora no caminho que consulta o banco, e o token
+   desviava o indicador desse caminho. Mas o guard da página dele
+   (`lib/indicacao/sessao.ts`) **sempre** lê o banco: proxy deixa passar, guard
+   manda para o login, proxy manda de volta. A regra que ficou escrita em
+   `lib/auth/claims.ts`: **o proxy tem que ler da mesma fonte que o guard da
+   página daquela área** — quando discordam, não sai 403, sai laço. Pior: havia
+   um teste afirmando o comportamento errado ("indicador dispensa o banco"), ou
+   seja o bug estava registrado como se fosse a regra.
+
+**O preço, e ele é real:** o token dura 15 minutos, então trocar o papel de
+alguém ou desativar alguém leva até 15 min para refletir na **navegação**. A
+**escrita** não usa o token: `requireAdmin` e `requireRole` seguem conferindo no
+banco, sempre atuais — quem é rebaixado para de *alterar* na hora, só continua
+*vendo* tela por alguns minutos. Eu cheguei a prometer ao César que derrubaria a
+sessão na hora; **não dá**: `auth.admin.signOut` exige o token da pessoa, que não
+temos, e não há revogação por `user_id` no cliente desta versão. Só `ban_duration`,
+que bloqueia renovação e login mas não o token que já está na mão. Então 15
+minutos é o teto real, não uma escolha de conforto.
+
+**E a janela é conferida no código, não na lembrança de ter clicado.**
+`lerToken` compara `exp - iat` e ignora o perfil do token enquanto ele durar
+mais de 900 s. Ou seja: ligar o hook sem encurtar a sessão não é inseguro, é
+só inútil — nada fica mais rápido, porque o código continua consultando o banco.
+É o passo 3 se conferindo sozinho.
+
+O influenciador é a exceção: ele segue consultando o banco no proxy, porque
+`senha_definida_at` não vai para o token — com 15 min de atraso, a tela de
+"defina sua senha" reapareceria depois de ele já ter definido.
+
 ### O que precisa de você
 
-- **Ligar a checagem de senha vazada no Supabase.** Authentication → Policies →
-  **Leaked password protection**. O Supabase passa a conferir toda senha nova
+- **Ligar a checagem de senha vazada no Supabase.** Authentication → **Sign In /
+  Providers** → **Email** → **Prevent use of leaked passwords**, no mesmo bloco
+  do comprimento mínimo de senha. Link direto:
+  `/dashboard/project/uufrrhqrafxybdhkhvln/auth/providers?provider=Email`.
+  (Este rodapé dizia "Authentication → Policies" até 04/12/2026 — caminho que eu
+  inventei, e que levou o César para Database → Policies, que é RLS de tabela e
+  não tem nada a ver.) O Supabase passa a conferir toda senha nova
   contra o HaveIBeenPwned e recusar as que já apareceram em vazamento. Um
   clique, sem deploy, e não quebra senha existente. Está desligado, e o lint de
   segurança do projeto aponta. Comprimento é a regra mais fraca que existe:
   `senha12345678` tem 12 caracteres, passa na regra nova, e está em todas as
   listas de senha vazada do mundo. Quem tem conta interna lê CPF e telefone de
   cliente.
+- **Aplicar a migração 042 e ligar o hook do token.** Três passos, na ordem:
+  1. Authentication → **Sessions** → tempo do access token para **15 minutos**
+     (hoje é 1 hora, o padrão). **Este vem primeiro de propósito**: é ele que
+     limita o atraso entre desativar alguém e ele parar de ver tela, e é a
+     condição para o resto funcionar (o código ignora o perfil de um token mais
+     longo que isso);
+  2. rodar `db/migrations/042_papel_dentro_do_token.sql` no SQL Editor do
+     Supabase (o harness recusou o `apply_migration` daqui — nada foi aplicado,
+     conferido: a função `custom_access_token_hook` não existe no banco);
+  3. Authentication → **Hooks** → "Customize Access Token (JWT) Claims" →
+     escolher `public.custom_access_token_hook`.
+
+  Sem isso o sistema funciona igual, só mais lento: o código vê o token sem os
+  campos e consulta o banco. Com isso, a navegação do admin passa de 4 chamadas
+  por clique (~880 ms) para nenhuma na maior parte dos cliques, e uma de vez em
+  quando, quando a chave pública precisa ser rebuscada.
+
+  **Para desligar, na ordem inversa:** primeiro DESMARCAR o hook em
+  Authentication → Hooks, e só depois derrubar a função. Ao contrário, o
+  servidor de Auth chama uma função que não existe e a emissão de token falha —
+  ninguém entra, nem renova sessão, inclusive quem iria desmarcar o hook.
 - **Variáveis de ambiente do preview.** Settings → Environment Variables, e
   marcar também a caixa **Preview** em `NEXT_PUBLIC_SUPABASE_URL`,
   `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` e

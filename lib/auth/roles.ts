@@ -114,3 +114,15 @@ export function casaDoPapel(role: string | null | undefined): string {
 export function isRole(value: string): value is Role {
   return (ROLES as string[]).includes(value)
 }
+
+/**
+ * Qualquer papel que o banco aceita, e não só os internos.
+ *
+ * `isRole` existe para o seletor de Configurações, então deixa 'influencer' e
+ * 'indicador' de fora de propósito. Para conferir um papel que VEIO de fora
+ * (de um token, por exemplo) é este aqui que serve: lá o que importa é "este
+ * valor é um papel que existe?", e os seis existem.
+ */
+export function ehPapelValido(value: string): value is Role {
+  return Object.prototype.hasOwnProperty.call(ROLE_LABELS, value)
+}

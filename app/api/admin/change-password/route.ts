@@ -1,23 +1,15 @@
-import { createClient, createAdminClient } from '@/lib/supabase/server'
+import { createAdminClient, requireAdmin } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 import { MINIMO_INTERNO } from '@/lib/auth/senha'
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient()
-
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 })
-
-    const { data: profile } = await supabase
-      .from('admin_profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single()
-
-    if (profile?.role !== 'admin') {
-      return NextResponse.json({ error: 'Apenas admins podem alterar senhas.' }, { status: 403 })
-    }
+    // Era `getUser()` + a consulta de perfil escritos à mão aqui: a mesma regra
+    // que `requireAdmin()` já aplica, com uma ida extra ao Supabase (~220 ms) e
+    // sem a checagem de conta inativa que ele faz. Mesma forma do resto das
+    // rotas de admin.
+    const auth = await requireAdmin()
+    if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status })
 
     const { userId, password } = await request.json()
 

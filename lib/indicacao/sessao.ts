@@ -1,5 +1,5 @@
 import { cache } from 'react'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, identidade } from '@/lib/supabase/server'
 
 /**
  * O indicador dono da sessão atual, do lado do servidor.
@@ -12,6 +12,9 @@ import { createClient } from '@/lib/supabase/server'
  * Usa `createClient` (sessão do usuário), nunca o cliente de service role — é a
  * RLS que garante que ela só alcança o que é dela. Ler pelo service role aqui
  * apagaria a camada que mais importa.
+ *
+ * Eram três idas ao Supabase em sequência (~220 ms cada); agora é uma, pelos
+ * mesmos motivos descritos em lib/portal/sessao.ts.
  */
 export const getIndicadorDaSessao = cache(async (): Promise<{
   userId: string
@@ -23,27 +26,25 @@ export const getIndicadorDaSessao = cache(async (): Promise<{
 } | null> => {
   const supabase = await createClient()
 
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return null
+  // Mesmo leitor do portal, e pelos mesmos motivos -- ver lib/portal/sessao.ts.
+  const token = await identidade(supabase)
+  if (!token) return null
+
+  if (token.perfil && token.perfil.role !== 'indicador') return null
 
   const { data: perfil } = await supabase
     .from('admin_profiles')
-    .select('role, active, indicador_id')
-    .eq('id', user.id)
+    .select('role, active, indicadores!inner(id, nome, codigo, ativo, teto_usos)')
+    .eq('id', token.userId)
     .single()
 
-  if (!perfil?.active || perfil.role !== 'indicador' || !perfil.indicador_id) return null
+  if (!perfil?.active || perfil.role !== 'indicador') return null
 
-  const { data: ind } = await supabase
-    .from('indicadores')
-    .select('id, nome, codigo, ativo, teto_usos')
-    .eq('id', perfil.indicador_id)
-    .single()
-
+  const ind = perfil.indicadores
   if (!ind) return null
 
   return {
-    userId: user.id,
+    userId: token.userId,
     indicadorId: ind.id,
     nome: ind.nome,
     codigo: ind.codigo,

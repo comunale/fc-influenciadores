@@ -305,4 +305,65 @@ d('permissoes no banco', () => {
       expect(rows[0]).toMatchObject({ verified: false, paid: false, invoice_number: null })
     })
   })
+
+  // ── O PAPEL DENTRO DO TOKEN (migração 042) ─────────────────────────────────
+
+  // Esta função roda DENTRO da emissão de token: se ela levantar erro, ninguém
+  // entra no sistema -- nem o admin que precisaria entrar para desligá-la. Não
+  // há como revisar isso lendo o SQL, só executando.
+  //
+  // Pula enquanto a migração não foi aplicada: o repositório ter o arquivo não
+  // significa que o banco tem a função.
+  describe('custom_access_token_hook', () => {
+    let existe = false
+
+    beforeAll(async () => {
+      const { rows } = await client.query(
+        `select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+          where n.nspname = 'public' and p.proname = 'custom_access_token_hook'`
+      )
+      existe = rows.length > 0
+      if (!existe) console.warn('[042] hook ainda não aplicado no banco; testes pulados')
+    })
+
+    const chamar = async (userId: string) => {
+      const evento = { user_id: userId, claims: { sub: userId, role: 'authenticated' } }
+      const { rows } = await client.query(
+        'select public.custom_access_token_hook($1::jsonb) as r',
+        [JSON.stringify(evento)]
+      )
+      return rows[0].r
+    }
+
+    it('poe papel, nome e active dentro das claims', async () => {
+      if (!existe) return
+      const r = await chamar(admin)
+      expect(r.claims.user_role).toBe('admin')
+      expect(r.claims.user_active).toBe(true)
+      expect(typeof r.claims.user_name).toBe('string')
+      // A claim `role` é o papel do POSTGRES. Sobrescrever ela quebraria a RLS
+      // de todas as tabelas de uma vez.
+      expect(r.claims.role).toBe('authenticated')
+    })
+
+    it('sem perfil, devolve o evento intacto (token sem perfil, nao token quebrado)', async () => {
+      if (!existe) return
+      const orfao = '00000000-0000-0000-0000-0000000000ff'
+      const r = await chamar(orfao)
+      expect(r.claims.user_role).toBeUndefined()
+      expect(r.claims.sub).toBe(orfao)
+    })
+
+    // O modo de falhar que importa: devolver NULL derruba a emissão de token.
+    it('nunca devolve null', async () => {
+      if (!existe) return
+      for (const evento of ['{}', '{"user_id": null}', '{"claims": {}}']) {
+        const { rows } = await client.query(
+          'select public.custom_access_token_hook($1::jsonb) as r',
+          [evento]
+        )
+        expect(rows[0].r, evento).not.toBeNull()
+      }
+    })
+  })
 })

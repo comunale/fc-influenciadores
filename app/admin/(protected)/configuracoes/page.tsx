@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getUsuarioAtual } from '@/lib/supabase/server'
 import { casaDoPapel } from '@/lib/auth/roles'
 import { redirect } from 'next/navigation'
 import { ConfigTabs } from '@/components/admin/ConfigTabs'
@@ -6,16 +6,12 @@ import { ConfigTabs } from '@/components/admin/ConfigTabs'
 export default async function ConfiguracoesPage() {
   const supabase = await createClient()
 
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/admin/login')
-
-  const { data: profile } = await supabase
-    .from('admin_profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
-
-  if (profile?.role !== 'admin') redirect(casaDoPapel(profile?.role))
+  // `getUser()` + consulta de perfil aqui eram duas idas ao Supabase (~220 ms
+  // cada) repetindo o que o layout já tinha perguntado. `getUsuarioAtual()` é
+  // `cache` do React: nesta renderização o resultado já existe.
+  const usuario = await getUsuarioAtual()
+  if (!usuario) redirect('/admin/login')
+  if (usuario.role !== 'admin') redirect(casaDoPapel(usuario.role))
 
   const [usersRes, settingsRes, sellersRes] = await Promise.all([
     supabase
@@ -63,7 +59,7 @@ export default async function ConfiguracoesPage() {
       <h1 className="text-2xl font-bold text-white mb-8">Configurações</h1>
       <ConfigTabs
         users={usersRes.data || []}
-        currentUserId={user.id}
+        currentUserId={usuario.userId}
         settings={settings}
         sellers={sellersRes.data || []}
         storeNames={storeNames}

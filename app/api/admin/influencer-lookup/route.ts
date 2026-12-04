@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server'
+import { createClient, identidade } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 import { linkAtivo } from '@/lib/influencer-status'
 import { parceriaAtiva, type Parceria } from '@/lib/partnership'
@@ -7,7 +7,7 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url)
     const bruto = searchParams.get('handle')?.trim().replace(/^@/, '').toUpperCase() ?? ''
-    // Vai montar um filtro .or() em texto: so deixa passar o que e seguro ali.
+    // Entra num filtro do PostgREST: so deixa passar o que e seguro ali.
     const handle = bruto.replace(/[^A-Z0-9._-]/g, '')
 
     if (!handle) {
@@ -15,8 +15,15 @@ export async function GET(request: Request) {
     }
 
     const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 })
+
+    // Esta rota só precisa saber que existe alguém logado -- quem pode ver qual
+    // influencer é a RLS que decide. A assinatura do token é conferida dentro da
+    // própria função, sem ida ao Supabase (~220 ms). Rota de API NÃO passa pelo
+    // proxy (o matcher não inclui /api), então o try/catch de `identidade` é a
+    // única rede aqui.
+    if (!(await identidade(supabase))) {
+      return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 })
+    }
 
     const { data: influencer, error } = await supabase
       .from('influencers')

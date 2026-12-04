@@ -1,25 +1,15 @@
-import { createClient, createAdminClient } from '@/lib/supabase/server'
+import { createAdminClient, requireAdmin } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 import { isRole } from '@/lib/auth/roles'
 import { MINIMO_INTERNO } from '@/lib/auth/senha'
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient()
-
-    // Verifica que o chamador é admin
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return NextResponse.json({ error: 'Não autorizado.' }, { status: 401 })
-
-    const { data: profile } = await supabase
-      .from('admin_profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single()
-
-    if (profile?.role !== 'admin') {
-      return NextResponse.json({ error: 'Apenas admins podem criar usuários.' }, { status: 403 })
-    }
+    // Verifica que o chamador é admin. Era `getUser()` + consulta de perfil à
+    // mão: a mesma regra de `requireAdmin()`, uma ida extra ao Supabase, e sem
+    // a checagem de conta inativa que ele faz.
+    const auth = await requireAdmin()
+    if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status })
 
     const body = await request.json()
     const { email, password, name, role, store_name } = body

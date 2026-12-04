@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getUsuarioAtual } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { ValidarClient } from './ValidarClient'
 import { type Role } from '@/lib/auth/roles'
@@ -17,14 +17,14 @@ export default async function ValidarPage({
   const initialCode = params.codigo?.toUpperCase() ?? ''
 
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/admin/login')
 
-  const { data: profile } = await supabase
-    .from('admin_profiles')
-    .select('role, store_name')
-    .eq('id', user.id)
-    .single()
+  // Esta é a tela do balcão, a mais usada do sistema, e era a mais lenta: fazia
+  // `getUser()` + a própria consulta de perfil EM CIMA da que o layout já fez.
+  // Duas idas ao Supabase, ~220 ms cada, antes de buscar um vendedor sequer.
+  // `getUsuarioAtual()` já está em voo nesta renderização (o layout o chamou, e
+  // ele é `cache` do React), então aqui sai de graça.
+  const usuario = await getUsuarioAtual()
+  if (!usuario) redirect('/admin/login')
 
   // O admin não tem loja no perfil: vê todos os vendedores, com a loja ao lado do nome.
   let query = supabase
@@ -33,8 +33,8 @@ export default async function ValidarPage({
     .eq('active', true)
     .order('name')
 
-  if (profile?.role !== 'admin') {
-    query = query.eq('store_name', profile?.store_name ?? '')
+  if (usuario.role !== 'admin') {
+    query = query.eq('store_name', usuario.storeName ?? '')
   }
 
   const { data: sellers } = await query
@@ -43,8 +43,8 @@ export default async function ValidarPage({
     <ValidarClient
       initialCode={initialCode}
       sellers={sellers ?? []}
-      showStore={profile?.role === 'admin'}
-      role={(profile?.role ?? 'moderator') as Role}
+      showStore={usuario.role === 'admin'}
+      role={usuario.role as Role}
     />
   )
 }
