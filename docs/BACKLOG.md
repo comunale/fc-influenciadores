@@ -986,7 +986,7 @@ O conserto, escolhido pelo César entre três opções:
   `/auth/v1/.well-known/jwks.json` — então a assinatura é conferida dentro da
   própria função, sem rede. Mata 2 das 4. **Já está no ar, não depende de nada.**
 - **Papel, nome, loja e `active` dentro do token** (migração 042 + hook). Mata as
-  outras 2. Depende de três cliques dele — ver "O que precisa de você".
+  outras 2. **Aplicado e conferido em 04/12/2026** — ver abaixo.
 
 **Dizer "não consulta o Supabase nenhuma vez" seria mentira**, e eu escrevi isso
 em três lugares antes de conferir. `getClaims()` busca a chave pública no
@@ -1089,9 +1089,9 @@ O influenciador é a exceção: ele segue consultando o banco no proxy, porque
 
 ### O que precisa de você
 
-- **Ligar a checagem de senha vazada no Supabase.** Authentication → **Sign In /
-  Providers** → **Email** → **Prevent use of leaked passwords**, no mesmo bloco
-  do comprimento mínimo de senha. Link direto:
+- ~~**Ligar a checagem de senha vazada no Supabase.**~~ **FEITO em 04/12/2026.**
+  Authentication → **Sign In / Providers** → **Email** → **Prevent use of leaked
+  passwords**, no mesmo bloco do comprimento mínimo de senha. Link direto:
   `/dashboard/project/uufrrhqrafxybdhkhvln/auth/providers?provider=Email`.
   (Este rodapé dizia "Authentication → Policies" até 04/12/2026 — caminho que eu
   inventei, e que levou o César para Database → Policies, que é RLS de tabela e
@@ -1102,7 +1102,8 @@ O influenciador é a exceção: ele segue consultando o banco no proxy, porque
   `senha12345678` tem 12 caracteres, passa na regra nova, e está em todas as
   listas de senha vazada do mundo. Quem tem conta interna lê CPF e telefone de
   cliente.
-- **Aplicar a migração 042 e ligar o hook do token.** Três passos, na ordem:
+- ~~**Aplicar a migração 042 e ligar o hook do token.**~~ **FEITO em
+  04/12/2026**, nesta ordem, com conferência a cada passo:
   1. Authentication → **Sessions** → tempo do access token para **15 minutos**
      (hoje é 1 hora, o padrão). **Este vem primeiro de propósito**: é ele que
      limita o atraso entre desativar alguém e ele parar de ver tela, e é a
@@ -1118,6 +1119,21 @@ O influenciador é a exceção: ele segue consultando o banco no proxy, porque
   campos e consulta o banco. Com isso, a navegação do admin passa de 4 chamadas
   por clique (~880 ms) para nenhuma na maior parte dos cliques, e uma de vez em
   quando, quando a chave pública precisa ser rebuscada.
+
+  **O que foi conferido, e não só clicado** (importa porque o hook roda DENTRO
+  da emissão de token: se ele falha, ninguém entra — nem quem iria desligá-lo):
+
+  1. a função devolve `user_role`, `user_active` e `user_name`, e **não**
+     sobrescreve a claim `role` do Postgres (`authenticated`) — sobrescrever
+     quebraria a RLS de todas as tabelas de uma vez;
+  2. ela nunca devolve NULL nos casos degenerados (`{}`, `user_id` nulo);
+  3. o papel `supabase_auth_admin` tem as três permissões de que precisa
+     (usar o schema, executar a função, ler `admin_profiles` pela policy), e
+     `rolbypassrls = false` confirma que a policy é mesmo necessária;
+  4. `authenticated` e `anon` **não** executam a função;
+  5. no ar, um token real já chega com `user_role` dentro e
+     `exp - iat = 900` — ou seja o caminho rápido está ativo de verdade, e não
+     só configurado.
 
   **Para desligar, na ordem inversa:** primeiro DESMARCAR o hook em
   Authentication → Hooks, e só depois derrubar a função. Ao contrário, o
