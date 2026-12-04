@@ -1,4 +1,6 @@
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getUserRole } from '@/lib/supabase/server'
+import { redirect } from 'next/navigation'
+import { can, casaDoPapel } from '@/lib/auth/roles'
 import { formatDate } from '@/lib/utils'
 import { venceEmAte } from '@/lib/influencer-status'
 import { janelaDeVencimento, diasAteVencer } from '@/lib/coupons/vencimento'
@@ -6,6 +8,13 @@ import { parceriaAtiva, type Parceria } from '@/lib/partnership'
 import Link from 'next/link'
 
 export default async function AdminDashboard() {
+  // Esta tela era a unica do admin sem guard: o menu escondia o Dashboard do
+  // Lojista, mas digitar /admin carregava tudo. A RLS limitava o que ele lia,
+  // nao o que ele via -- e a fresta ficou obvia quando o Marketing entrou e o
+  // numero de gente dentro do /admin aumentou.
+  const role = await getUserRole()
+  if (!can(role, 'dashboard')) redirect(casaDoPapel(role))
+
   const supabase = await createClient()
 
   // Buscar métricas em paralelo

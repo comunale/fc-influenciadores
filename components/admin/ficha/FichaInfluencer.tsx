@@ -62,7 +62,7 @@ function Linha({ rotulo, valor }: { rotulo: string; valor: React.ReactNode }) {
 
 export function FichaInfluencer({
   influencer, ficha, banco, parceria, motivoLinkInativo, comissao, totalCupons,
-  acesso, contrato, podeEditar, podeVerBanco, acoes,
+  acesso, contrato, podeEditar, podeDispensar, podeVerBanco, acoes,
 }: {
   influencer: { id: string; name: string; instagram_handle: string; coupon_code: string
                 active: boolean; campanha: string }
@@ -75,6 +75,10 @@ export function FichaInfluencer({
   acesso: { id: string; email: string | null } | null
   contrato: { id: string; status: string; accepted_at: string | null } | null
   podeEditar: boolean
+  /** Dispensar contrato é só do admin: o Marketing edita a ficha, mas não
+   *  autoriza parceria sem aceite. Separado de `podeEditar` de propósito --
+   *  juntos, o Marketing veria um botão que a rota responde 403. */
+  podeDispensar: boolean
   podeVerBanco: boolean
   acoes: React.ReactNode
 }) {
@@ -372,7 +376,7 @@ export function FichaInfluencer({
           )}
 
           {/* A autorização do admin mora aqui, ao lado do status que a motiva. */}
-          {podeEditar && parceria && (
+          {podeDispensar && parceria && (
             <DispensarContrato
               parceriaId={parceria.id}
               dispensado={parceria.contract_required === false}

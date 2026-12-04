@@ -1,4 +1,5 @@
 import { createClient, getUserRole } from '@/lib/supabase/server'
+import { casaDoPapel } from '@/lib/auth/roles'
 import { redirect } from 'next/navigation'
 import type { ContratoInfluencer } from '@/lib/commission'
 import { periodoSugerido, hojeNoBalcao } from '@/lib/settlements/periodo'
@@ -25,7 +26,7 @@ export default async function FinanceiroPage() {
   // Só admin e financeiro. O layout confere apenas que há alguém logado; as
   // rotas e a RLS repetem esta mesma regra.
   const role = await getUserRole()
-  if (role !== 'admin' && role !== 'finance') redirect('/admin/validar')
+  if (role !== 'admin' && role !== 'finance') redirect(casaDoPapel(role))
 
   const supabase = await createClient()
   const { data, error } = await supabase

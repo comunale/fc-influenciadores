@@ -2,7 +2,7 @@ import { createClient, getUserRole } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { CuponsTable } from '@/components/admin/cupons/CuponsTable'
 import { type CouponRow } from '@/components/admin/cupons/types'
-import { can, type Role } from '@/lib/auth/roles'
+import { can, casaDoPapel, type Role } from '@/lib/auth/roles'
 import { telefonesSuspeitos } from '@/lib/coupons/telefone-repetido'
 import { janelaDeVencimento } from '@/lib/coupons/vencimento'
 
@@ -36,7 +36,7 @@ export default async function CuponsPage({
   const params = await searchParams
   const [role, supabase] = await Promise.all([getUserRole(), createClient()])
 
-  if (!can(role, 'coupons.read')) redirect('/admin/validar')
+  if (!can(role, 'coupons.read')) redirect(casaDoPapel(role))
 
   let query = supabase
     .from('coupons')

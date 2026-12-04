@@ -780,20 +780,17 @@ barrada pelo Postgres para lojista e influenciador.
   crawlers genéricos). Um novo infla a métrica de cliques — não o cupom, nem o
   uso, que são o que paga.
 
-### Limpeza pendente no banco (precisa de você)
+### Limpeza do banco — FEITA em 04/12/2026
 
-O harness recusa `DROP` sem a sua confirmação, então dois objetos mortos
-ficaram em produção. Nenhum dos dois atrapalha nada; os dois são lixo:
+`coupons_invoice_number_key` (índice duplicado) e
+`indicacao_minhas_indicacoes()` (função órfã) foram apagados. Conferido no
+banco depois: os dois sumiram, e `coupons_invoice_number_unico` e
+`indicacao_minhas_vendas()` continuam no lugar.
 
-```sql
--- Índice duplicado de nota fiscal (a 036 criou sem saber que já existia
--- coupons_invoice_number_unico, que é melhor: exclui string vazia também).
-drop index if exists public.coupons_invoice_number_key;
-
--- Função substituída pela indicacao_minhas_vendas() da 038. Trocar a
--- assinatura exige DROP FUNCTION, então a 038 criou com nome novo.
-drop function if exists public.indicacao_minhas_indicacoes();
-```
+Está na migração `039_limpeza_indice_e_funcao_mortos.sql`. O César rodou pelo
+SQL Editor porque o harness recusa `DROP` — inclusive via `apply_migration`.
+**Para a próxima:** `DROP` em produção não sai daqui, sempre vai precisar dele.
+Escreva a migração, mande o SQL pronto e o link do SQL Editor.
 
 ### Achados da revisão que ficaram para depois
 

@@ -14,6 +14,7 @@ import { ROLES, ROLE_LABELS, type Role } from '@/lib/auth/roles'
 const ROLE_HINT: Record<Role, string> = {
   admin: ' — acesso total',
   finance: ' — confere NF, marca pago e exporta',
+  marketing: ' — cadastra influenciador e campanha, sem ver dinheiro',
   moderator: ' — só valida cupons no balcão',
   // Nao aparece neste seletor: conta de influenciador nasce pela tela de
   // Influencers, que amarra o vinculo. Existe aqui so para o tipo fechar.
@@ -304,6 +305,7 @@ export function UserManagement({
                     <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
                       u.role === 'admin' ? 'bg-[#00ff87]/10 text-[#00ff87]' :
                       u.role === 'finance' ? 'bg-blue-500/10 text-blue-400' :
+                      u.role === 'marketing' ? 'bg-purple-500/10 text-purple-400' :
                       'bg-[#1e1e1e] text-gray-400'
                     }`}>
                       {ROLE_LABELS[u.role as Role] || u.role}

@@ -71,7 +71,7 @@ function recolher(corpo: Record<string, unknown>, campos: readonly string[]) {
 
 export async function POST(request: Request) {
   try {
-    const auth = await requireRole(['admin'])
+    const auth = await requireRole(['admin', 'marketing'])
     if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status })
 
     const corpo = await request.json()

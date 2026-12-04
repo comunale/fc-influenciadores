@@ -1,12 +1,17 @@
-import { requireAdmin, createClient } from '@/lib/supabase/server'
+import { requireAdmin, requireRole, createClient } from '@/lib/supabase/server'
 import { sincronizarContrato } from '@/lib/contracts/gerar'
 import { NextResponse } from 'next/server'
 
 /** Gera o contrato de uma parceria, ou atualiza o texto enquanto não aceito. */
 export async function POST(request: Request) {
   try {
-    const auth = await requireAdmin()
-    if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status })
+    // O Marketing gera e atualiza o texto porque é quem cadastra a pessoa. Sem
+    // isto, o influenciador que ele criasse nascia SEM contrato: a tela chama
+    // esta rota logo depois de inserir a parceria, e um 403 aqui passava
+    // silencioso. Descumprimento (PATCH) continua só do admin -- é dinheiro
+    // de volta.
+    const auth = await requireRole(['admin', 'marketing'])
+    if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status })
 
     const { partnership_id } = await request.json()
     if (!partnership_id) {

@@ -1,4 +1,4 @@
-import { requireAdmin, createAdminClient } from '@/lib/supabase/server'
+import { requireRole, createAdminClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
 import { randomBytes } from 'crypto'
 
@@ -32,8 +32,8 @@ function senhaInicial(): string {
  */
 export async function POST(request: Request) {
   try {
-    const auth = await requireAdmin()
-    if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status })
+    const auth = await requireRole(['admin', 'marketing'])
+    if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status })
 
     const { influencer_id, email } = await request.json()
 
@@ -124,8 +124,8 @@ export async function POST(request: Request) {
  */
 export async function PATCH(request: Request) {
   try {
-    const auth = await requireAdmin()
-    if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status })
+    const auth = await requireRole(['admin', 'marketing'])
+    if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status })
 
     const { influencer_id } = await request.json()
     if (!influencer_id) {
@@ -163,8 +163,8 @@ export async function PATCH(request: Request) {
 /** Remove o acesso ao portal. O influenciador continua existindo. */
 export async function DELETE(request: Request) {
   try {
-    const auth = await requireAdmin()
-    if (auth.error) return NextResponse.json({ error: auth.error }, { status: auth.status })
+    const auth = await requireRole(['admin', 'marketing'])
+    if (!auth.ok) return NextResponse.json({ error: auth.error }, { status: auth.status })
 
     const { influencer_id } = await request.json()
     if (!influencer_id) {

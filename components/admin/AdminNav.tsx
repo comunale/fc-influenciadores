@@ -13,14 +13,14 @@ interface AdminNavProps {
 }
 
 const ALL_NAV = [
-  { href: '/admin',               label: 'Dashboard',     exact: true,  roles: ['admin', 'finance'] },
+  { href: '/admin',               label: 'Dashboard',     exact: true,  roles: ['admin', 'finance', 'marketing'] },
   { href: '/admin/validar',       label: 'Validar',       exact: false, roles: ['admin', 'moderator'] },
-  { href: '/admin/cupons',        label: 'Cupons',        exact: false, roles: ['admin', 'finance', 'moderator'] },
-  { href: '/admin/influencers',   label: 'Influencers',   exact: false, roles: ['admin', 'finance'] },
-  { href: '/admin/contratos',     label: 'Contratos',     exact: false, roles: ['admin', 'finance'] },
+  { href: '/admin/cupons',        label: 'Cupons',        exact: false, roles: ['admin', 'finance', 'marketing', 'moderator'] },
+  { href: '/admin/influencers',   label: 'Influencers',   exact: false, roles: ['admin', 'finance', 'marketing'] },
+  { href: '/admin/contratos',     label: 'Contratos',     exact: false, roles: ['admin', 'finance', 'marketing'] },
   { href: '/admin/financeiro',    label: 'Financeiro',    exact: false, roles: ['admin', 'finance'] },
   { href: '/admin/indicadores',   label: 'Indicações',    exact: false, roles: ['admin', 'finance'] },
-  { href: '/admin/campanhas',     label: 'Campanhas',     exact: false, roles: ['admin'] },
+  { href: '/admin/campanhas',     label: 'Campanhas',     exact: false, roles: ['admin', 'marketing'] },
   { href: '/admin/configuracoes', label: 'Configurações', exact: false, roles: ['admin'] },
 ]
 

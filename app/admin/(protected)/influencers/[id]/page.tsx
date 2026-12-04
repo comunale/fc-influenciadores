@@ -6,7 +6,7 @@ import { parceriaAtiva, type Parceria } from '@/lib/partnership'
 import { motivoLinkInativo } from '@/lib/influencer-status'
 import { FichaInfluencer } from '@/components/admin/ficha/FichaInfluencer'
 import { AcoesFicha } from '@/components/admin/ficha/AcoesFicha'
-import { can, type Role } from '@/lib/auth/roles'
+import { can, casaDoPapel, type Role } from '@/lib/auth/roles'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,7 +28,7 @@ export default async function FichaPage({
 }) {
   const { id } = await params
   const [role, supabase] = await Promise.all([getUserRole(), createClient()])
-  if (role !== 'admin' && role !== 'finance') redirect('/admin')
+  if (!can(role, 'influencers.read')) redirect(casaDoPapel(role))
 
   const { data: influencer } = await supabase
     .from('influencers')
@@ -97,13 +97,14 @@ export default async function FichaPage({
         totalCupons={cupons.length}
         acesso={acesso ?? null}
         contrato={contrato && contrato.partnership_id === parceria?.id ? contrato : null}
-        podeEditar={role === 'admin'}
+        podeEditar={can(role, 'influencers.edit')}
+        podeDispensar={can(role, 'contracts.dispense')}
         acoes={
           <AcoesFicha
             influencerId={influencer.id}
             handle={influencer.instagram_handle}
             temParceria={!!parceria}
-            podeRenovar={role === 'admin'}
+            podeRenovar={can(role, 'influencers.edit')}
           />
         }
       />

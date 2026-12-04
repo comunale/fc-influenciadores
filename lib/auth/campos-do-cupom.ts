@@ -14,6 +14,10 @@ export const CAMPOS_POR_PAPEL: Record<Role, string[]> = {
   admin: ['status', 'customer_name', 'customer_phone', 'customer_email', 'customer_cpf',
           'verified', 'paid', 'invoice_number'],
   finance: ['verified', 'invoice_number'],
+  // Marketing le cupom para acompanhar performance e nao escreve nenhuma
+  // coluna: conferir NF e o ato que vira dinheiro a pagar, e isso e do
+  // Financeiro. Ver 'coupons.edit' e 'coupons.invoice' na MATRIX.
+  marketing: [],
   moderator: [],
   // O influenciador nao edita cupom nenhum: o portal dele e so leitura.
   influencer: [],
